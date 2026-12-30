@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="src/Soulmate.Core/Soulmate.Core.csproj" />
+  <Project Path="src/Soulmate/Soulmate.csproj" />
+  <Project Path="tests/Soulmate.Tests/Soulmate.Tests.csproj" />
+  <Project Path="tests/Soulmate.UITests/Soulmate.UITests.csproj" />
+</Solution>

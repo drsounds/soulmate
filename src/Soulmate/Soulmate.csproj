@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- No window of this project is made in the designer. -->
+    <NoWarn>$(NoWarn);WFO1000</NoWarn>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="DrSounds.WFC" Version="0.3.3" />
+    <PackageReference Include="Scintilla5.NET" Version="7.1.1" />
+    <ProjectReference Include="..\Soulmate.Core\Soulmate.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="ExtensionHost\*.mjs;ExtensionHost\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\tools\deno\deno.exe" Condition="Exists('..\..\tools\deno\deno.exe')" Link="deno\deno.exe" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\tools\vscodium\**\*" Link="vscodium\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
