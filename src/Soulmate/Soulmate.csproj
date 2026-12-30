@@ -3,6 +3,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- No window of this project is made in the designer. -->
     <NoWarn>$(NoWarn);WFO1000</NoWarn>
+    <ApplicationIcon>Soulmate.ico</ApplicationIcon>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>

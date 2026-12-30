@@ -498,5 +498,12 @@ MATERIALS OR THE USE OR OTHER DEALINGS IN THE MATERIALS.
 
 ## .NET
 
-The archives of the releases contain the .NET runtime, Copyright .NET Foundation and Contributors, under the MIT License.
+The installed application contains the .NET runtime, Copyright .NET Foundation and Contributors, under the MIT License.
 <https://github.com/dotnet/runtime>
+
+## NSIS
+
+<https://nsis.sourceforge.io>
+
+The installer is made with NSIS, Copyright 1999-2026 Contributors, under the zlib/libpng license. Its LZMA compression is under the
+Common Public License 1.0, with an exception that allows it in installers.

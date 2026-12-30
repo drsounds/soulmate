@@ -28,8 +28,10 @@ web technology.
 
 ## Install
 
-Download `Soulmate-<version>-win-x64.zip` from the [releases](https://github.com/drsounds/soulmate/releases), extract it, and start
-`Soulmate.exe`. It needs 64-bit Windows, and nothing else has to be installed.
+Download `Soulmate-<version>-setup.exe` from the [releases](https://github.com/drsounds/soulmate/releases) and start it. It installs
+for the current user, without administrator rights, and brings everything that Soulmate needs. 64-bit Windows 10 or later is required.
+The installer is not signed, so Windows may ask whether to run it. `/S` installs without questions, and `/D=C:\folder` as the last
+argument sets the folder. Uninstalling keeps the settings and extensions in `%APPDATA%\Soulmate`.
 
 ```
 Soulmate.exe [folder | file | workspace] [-n] [-g file:line:column] [--user-data-dir folder] [--extensions-dir folder]
@@ -37,26 +39,25 @@ Soulmate.exe [folder | file | workspace] [-n] [-g file:line:column] [--user-data
 
 ## Build
 
-The [.NET 10 SDK](https://dotnet.microsoft.com/download) is needed. The two scripts download Deno and the built-in extensions of
-VSCodium to `tools`, and verify their checksums.
+The [.NET 10 SDK](https://dotnet.microsoft.com/download) is needed. The first script downloads Deno, the
+built-in extensions of VSCodium, and NSIS to `tools`, and verifies their checksums.
 
 ```powershell
-./build/get-deno.ps1
-./build/get-vscodium.ps1
+./build/get-tools.ps1
 dotnet run --project src/Soulmate
 ```
 
 `dotnet test Soulmate.slnx` runs the tests. Those of the windows open Soulmate almost transparently behind the other windows, and
-save screenshots to `artifacts/screens`. `./build/publish.ps1` makes the archive of a release.
+save screenshots to `artifacts/screens`. `./build/publish.ps1` makes the installer.
 
 | Folder | Contents |
 | --- | --- |
-| `src/Soulmate.Core` | Workspaces, settings, themes, grammars, language servers, tasks, and extensions, without a user interface. Also the package `DrSounds.Soulmate.Core`. |
+| `src/Soulmate.Core` | Workspaces, settings, themes, grammars, language servers, tasks, and extensions, without a user interface. |
 | `src/Soulmate` | The application, and the `vscode` module for extensions in `ExtensionHost`. |
 
 ## Releases
 
-A push to `main` makes a release if the version in `Directory.Build.props` does not have one yet.
+A push to `main` makes a GitHub release with the installer if the version in `Directory.Build.props` does not have one yet.
 
 ## License
 
