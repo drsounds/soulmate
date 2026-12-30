@@ -14,6 +14,7 @@
     <ProjectReference Include="..\Soulmate.Core\Soulmate.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="..\..\LICENSE;..\..\THIRD-PARTY-NOTICES.md" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="ExtensionHost\*.mjs;ExtensionHost\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\tools\deno\deno.exe" Condition="Exists('..\..\tools\deno\deno.exe')" Link="deno\deno.exe" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\tools\vscodium\**\*" Link="vscodium\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

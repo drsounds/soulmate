@@ -1,0 +1,153 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - '**'
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      # Deno and the built-in extensions of VSCodium, which the scripts verify and which are not in the repository.
+      - uses: actions/cache@v4
+        with:
+          path: tools
+          key: tools-${{ hashFiles('build/*.ps1') }}
+      - name: Get Deno and the extensions of VSCodium
+        run: |
+          ./build/get-deno.ps1
+          ./build/get-vscodium.ps1
+      - name: Build solution
+        run: dotnet build Soulmate.slnx --configuration Release
+      - name: Test
+        run: dotnet test tests/Soulmate.Tests --configuration Release --no-build
+      - name: Pack library
+        run: dotnet pack src/Soulmate.Core --configuration Release --no-build --output artifacts/packages
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nuget-package
+          path: artifacts/packages/*.nupkg
+          if-no-files-found: error
+      - name: Publish application
+        run: |
+          ./build/publish.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: application
+          path: artifacts/Soulmate-*.zip
+          if-no-files-found: error
+
+  # The tests of the windows run beside the build, because they are the slowest.
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/cache@v4
+        with:
+          path: tools
+          key: tools-${{ hashFiles('build/*.ps1') }}
+      - name: Get Deno and the extensions of VSCodium
+        run: |
+          ./build/get-deno.ps1
+          ./build/get-vscodium.ps1
+      - name: Test the windows
+        run: dotnet test tests/Soulmate.UITests --configuration Release
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: artifacts/screens/*.png
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [build, windows]
+    runs-on: windows-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v4
+        with:
+          name: nuget-package
+          path: artifacts
+      - name: Authenticate with nuget.org
+        id: nuget-login
+        uses: NuGet/login@v1.2.0
+        with:
+          user: ${{ secrets.NUGET_USER }}
+      - name: Publish to nuget.org
+        env:
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+        run: |
+          $packages = Get-ChildItem -Path artifacts -Filter *.nupkg -Recurse
+          if (-not $packages) { throw "No .nupkg files found in artifacts" }
+          foreach ($package in $packages) {
+            dotnet nuget push $package.FullName --api-key $env:NUGET_API_KEY --source https://api.nuget.org/v3/index.json --skip-duplicate
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+  # Does not wait for nuget.org, because the application does not need it.
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [build, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      # The full history, to find the previous version for the release notes.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v4
+        with:
+          name: nuget-package
+          path: artifacts
+      - uses: actions/download-artifact@v4
+        with:
+          name: application
+          path: artifacts
+      - name: Publish to GitHub Packages
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          dotnet nuget push "artifacts/*.nupkg" \
+            --api-key "$GITHUB_TOKEN" \
+            --source "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json" \
+            --skip-duplicate
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          package=$(basename artifacts/DrSounds.Soulmate.Core.*.nupkg .nupkg)
+          tag="v${package#DrSounds.Soulmate.Core.}"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "Release $tag already exists."
+            exit 0
+          fi
+          # The first release has no previous one.
+          previous=$(git describe --tags --abbrev=0 --exclude "$tag" 2> /dev/null || true)
+          gh release create "$tag" artifacts/*.nupkg artifacts/*.zip \
+            --target "$GITHUB_SHA" \
+            --title "Soulmate ${tag#v}" \
+            --generate-notes \
+            ${previous:+--notes-start-tag "$previous"}

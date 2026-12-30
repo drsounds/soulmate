@@ -5,3 +5,5 @@ obj/
 TestResults/
 /tools/
 /artifacts/
+/_site/
+/api/

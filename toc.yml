@@ -1,0 +1,8 @@
+- name: Getting started
+  href: README.md
+- name: Settings
+  href: docs/settings.md
+- name: Extensions
+  href: docs/extensions.md
+- name: API reference
+  href: api/

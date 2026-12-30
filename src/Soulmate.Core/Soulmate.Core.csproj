@@ -1,6 +1,20 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <PackageId>DrSounds.Soulmate.Core</PackageId>
+    <Authors>drsounds</Authors>
+    <Description>The parts of the Soulmate code editor without a user interface: workspaces, settings, themes, and grammars of VS Code, language servers, tasks, and an extension host.</Description>
+    <PackageLicenseExpression>LGPL-2.1-only</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/drsounds/soulmate</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/drsounds/soulmate</RepositoryUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>editor;vscode;lsp;textmate;extensions</PackageTags>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Most members speak for themselves. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="TextMateSharp" Version="3.0.2" />
+    <None Include="PACKAGE.md" Pack="true" PackagePath="README.md" />
   </ItemGroup>
 </Project>

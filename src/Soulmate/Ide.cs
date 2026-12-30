@@ -16,6 +16,7 @@ public sealed class Ide : IDisposable
     private readonly List<ILanguageClient> clients = [];
     private readonly Dictionary<string, int> failures = [];
     private readonly HashSet<string> starting = [];
+    private int generation;
     private readonly Dictionary<(string Owner, string Path), IReadOnlyList<Problem>> problems = [];
     private readonly List<EditorDocument> documents = [];
     private readonly string? builtInExtensions;
@@ -162,6 +163,7 @@ public sealed class Ide : IDisposable
         ExtensionHost? oldHost = Extensions;
         clients.Clear();
         starting.Clear();
+        int current = ++generation;
         Extensions = null;
         foreach (ILanguageClient client in old.Where(client => client != oldHost))
             (client as IDisposable)?.Dispose();
@@ -169,7 +171,7 @@ public sealed class Ide : IDisposable
         ProblemsChanged?.Invoke();
         if (oldHost is not null)
             await oldHost.StopAsync();
-        if (disposed)
+        if (disposed || current != generation)
             return;
         foreach (EditorDocument document in documents)
             StartServers(document.Language.Id);
@@ -189,12 +191,19 @@ public sealed class Ide : IDisposable
         ExtensionHost host;
         try
         {
-            host = new ExtensionHost(new ExtensionHostOptions
+            ExtensionHostOptions options = new()
             {
                 DenoPath = deno, ScriptPath = Path.Combine(AppContext.BaseDirectory, "ExtensionHost", "host.mjs"), StorageDirectory = Paths.UserData,
                 Workspace = Workspace, Settings = Settings, Extensions = extensions, IsDark = Theme.IsDark,
                 Permissions = [.. Settings.Get("soulmate.extensionHost.permissions").Strings()]
-            }, RunOnUiThread);
+            };
+            int current = generation;
+            host = await Task.Run(() => new ExtensionHost(options, RunOnUiThread));
+            if (disposed || current != generation)
+            {
+                await host.StopAsync();
+                return;
+            }
         }
         catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
@@ -363,21 +372,37 @@ public sealed class Ide : IDisposable
             // A server that ends again and again is left alone.
             if (failures.GetValueOrDefault(name) >= 3 || !starting.Add(name))
                 continue;
-            try
+            // Windows checks a program before its first start, which can take seconds.
+            int current = generation;
+            _ = Task.Run(() =>
             {
-                Start(name, create());
-            }
-            catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or InvalidOperationException)
-            {
-                failures[name] = 3;
-                Write("Languages", $"{name} could not be started: {exception.Message}");
-            }
+                try
+                {
+                    Start(name, create(), current);
+                }
+                catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or InvalidOperationException)
+                {
+                    Post(() => failures[name] = 3);
+                    Write("Languages", $"{name} could not be started: {exception.Message}");
+                }
+            });
         }
     }
 
-    private void Start(string name, ILanguageClient client)
+    private void Start(string name, ILanguageClient client, int startedIn)
     {
-        clients.Add(client);
+        // The documents may have changed, or the services may have started again, while the program was starting.
+        context.Post(_ =>
+        {
+            if (disposed || startedIn != generation)
+            {
+                (client as IDisposable)?.Dispose();
+                return;
+            }
+            clients.Add(client);
+            foreach (EditorDocument document in documents.Where(document => client.Handles(document.Language.Id) && Path.IsPathRooted(document.Key)))
+                client.Open(document.Key, document.Language.Id, document.CurrentText);
+        }, null);
         client.ProblemsChanged += (owner, path, list) => Post(() => SetProblems(client, owner, path, list));
         void Ended() => Post(() =>
         {
@@ -393,8 +418,6 @@ public sealed class Ide : IDisposable
             server.Exited += Ended;
         else if (client is TypeScriptServer typeScript)
             typeScript.Exited += Ended;
-        foreach (EditorDocument document in documents.Where(document => client.Handles(document.Language.Id) && Path.IsPathRooted(document.Key)))
-            client.Open(document.Key, document.Language.Id, document.CurrentText);
     }
 
     // --- Problems --------------------------------------------------------------------------------
