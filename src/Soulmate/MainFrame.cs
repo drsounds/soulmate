@@ -34,6 +34,7 @@ public sealed partial class MainFrame : WFCFrame
     private readonly TabControl tabs;
     private readonly EditorTemplate template;
     private readonly List<(ToolStripMenuItem Item, string Id)> menuItems = [];
+    private readonly Dictionary<int, ExtensionTreePane> extensionTrees = [];
     private readonly Dictionary<string, object?> customContext = [];
     private readonly ToolStripMenuItem recentMenu = new("Open &Recent");
     private readonly ContextMenuStrip editorMenu = new();
@@ -103,6 +104,7 @@ public sealed partial class MainFrame : WFCFrame
         ide.SettingsChanged += ApplySideBarLocation;
         ide.ThemeChanged += ApplyAppearance;
         ide.ExtensionsChanged += LoadKeyBindings;
+        ide.ExtensionHostStarting += AttachExtensionTreeViews;
         ide.ProblemsChanged += UpdateStatus;
         ApplyAppearance();
         UpdateTitle();
@@ -122,6 +124,55 @@ public sealed partial class MainFrame : WFCFrame
     public EditorDocument? ActiveTextDocument => GetActiveDocument() as EditorDocument;
     /// <summary>The box that is open for commands or files.</summary>
     public QuickPick? CurrentPick { get; private set; }
+
+    private void AttachExtensionTreeViews(ExtensionHost host)
+    {
+        foreach (int id in extensionTrees.Keys.ToArray())
+            RemoveExtensionTree(id, extensionTrees[id].Host);
+        host.TreeViewRegistered += (id, viewId) => Ide.Post(() =>
+        {
+            if (Ide.Extensions != host)
+                return;
+            RemoveExtensionTree(id, host);
+            ExtensionTreePane pane = new(this, host, id, viewId, ExtensionTreeTitle(viewId));
+            extensionTrees[id] = pane;
+            AddPanel(pane, () => SideOf(SideBar.Primary));
+            Docks.Update();
+        });
+        host.TreeViewUnregistered += id => Ide.Post(() => RemoveExtensionTree(id, host));
+        host.TreeViewChanged += id => Ide.Post(() =>
+        {
+            if (extensionTrees.TryGetValue(id, out ExtensionTreePane? pane) && pane.Host == host)
+                pane.RefreshTree();
+        });
+    }
+
+    private string ExtensionTreeTitle(string viewId)
+    {
+        foreach (ExtensionInfo extension in Ide.Store.Extensions)
+        {
+            if (extension.Contributes.Get("views") is not JsonObject groups)
+                continue;
+            foreach (JsonNode? view in groups.SelectMany(group => group.Value.Items()))
+            {
+                if (view?.GetString("id") == viewId)
+                    return view.GetString("name") ?? viewId;
+            }
+        }
+        return viewId;
+    }
+
+    private void RemoveExtensionTree(int id, ExtensionHost host)
+    {
+        if (!extensionTrees.TryGetValue(id, out ExtensionTreePane? pane) || pane.Host != host)
+            return;
+        extensionTrees.Remove(id);
+        if (Docks.Find(pane) is { } item)
+            Docks.Layout.Remove(item);
+        panels.RemoveAll(panel => panel.Pane == pane);
+        Docks.Update();
+        pane.Dispose();
+    }
 
     /// <summary>Whether the window leaves the focus where it is when it opens, for tests.</summary>
     public bool ShowInactive { get; init; }

@@ -11,6 +11,7 @@ export const state = { folders: [], workspaceName: undefined, workspaceFile: und
 export const commandHandlers = new Map();
 export const documents = new Map();
 export const providers = new Map();
+const treeProviders = new Map();
 const events = {};
 const event = (name) => (events[name] ??= new EventEmitter()).event;
 export const fire = (name, value) => (events[name] ??= new EventEmitter()).fire(value);
@@ -192,6 +193,7 @@ export function score(selector, document) {
 }
 
 let lastProvider = 0;
+let lastTreeProvider = 0;
 function register(kind) {
   return (selector, provider, ...rest) => {
     const id = ++lastProvider;
@@ -202,6 +204,63 @@ function register(kind) {
     notify("registerProvider", { id, kind, selector: languages, triggers: kind === "completion" ? rest.filter((item) => typeof item === "string") : [] });
     return new Disposable(() => { providers.delete(id); notify("unregisterProvider", { id }); });
   };
+}
+
+function registerTreeDataProvider(viewId, provider) {
+  const id = ++lastTreeProvider;
+  const state = { provider, elements: new Map(), nextElement: 0, visible: false, selection: [] };
+  treeProviders.set(id, state);
+  const changed = provider.onDidChangeTreeData?.(() => notify("refreshTreeView", { id }));
+  notify("registerTreeView", { id, viewId });
+  return new Disposable(() => {
+    changed?.dispose();
+    treeProviders.delete(id);
+    notify("unregisterTreeView", { id, viewId });
+  });
+}
+
+export async function getTreeChildren({ id, element }) {
+  const state = treeProviders.get(id);
+  if (!state) return [];
+  if (element == null) state.elements.clear();
+  const parent = element == null ? undefined : state.elements.get(element);
+  const children = await state.provider.getChildren(parent);
+  return (children ?? []).map((value) => {
+    const item = state.provider.getTreeItem ? state.provider.getTreeItem(value) : value;
+    const handle = String(++state.nextElement);
+    state.elements.set(handle, value);
+    const label = item.label;
+    const command = item.command;
+    const arguments_ = command?.arguments?.map((argument) => {
+      for (const [key, element] of state.elements)
+        if (element === argument) return { $treeItem: { id, handle: key } };
+      return argument;
+    });
+    return {
+      handle, label: typeof label === "string" ? label : label?.label ?? String(value),
+      tooltip: typeof item.tooltip === "string" ? item.tooltip : item.tooltip?.value,
+      contextValue: item.contextValue,
+      collapsible: item.collapsibleState === 1 || item.collapsibleState === 2,
+      command: command?.command,
+      arguments: arguments_,
+    };
+  });
+}
+export function resolveTreeItem({ id, handle }) {
+  return treeProviders.get(id)?.elements.get(handle);
+}
+export function setTreeViewVisibility({ id, visible }) {
+  const state = treeProviders.get(id);
+  if (!state || state.visible === visible) return;
+  state.visible = visible;
+  state.visibility?.fire(visible);
+}
+export function setTreeViewSelection({ id, handle }) {
+  const state = treeProviders.get(id);
+  if (!state?.selectionEmitter) return;
+  const item = handle == null ? undefined : state.elements.get(handle);
+  state.selection = item === undefined ? [] : [item];
+  state.selectionEmitter.fire({ selection: state.selection });
 }
 
 // --- Answers to the application, in the types of the language server protocol -------------------
@@ -484,8 +543,20 @@ const window = {
     return activeEditor;
   },
   createTextEditorDecorationType: () => ({ key: `decoration${++lastItem}`, dispose() {} }),
-  createTreeView: (id) => { unsupported(`window.createTreeView (${id})`); return { visible: false, selection: [], reveal: async () => {}, onDidChangeSelection: event("tree"), onDidChangeVisibility: event("tree"), onDidExpandElement: event("tree"), onDidCollapseElement: event("tree"), onDidChangeCheckboxState: event("tree"), dispose() {} }; },
-  registerTreeDataProvider: nothing("window.registerTreeDataProvider"), registerWebviewViewProvider: nothing("window.registerWebviewViewProvider"),
+  createTreeView(id, options) {
+    const registration = registerTreeDataProvider(id, options.treeDataProvider);
+    const tree = treeProviders.get(lastTreeProvider);
+    tree.visibility = new EventEmitter();
+    tree.selectionEmitter = new EventEmitter();
+    return {
+      get visible() { return tree.visible; }, get selection() { return tree.selection; },
+      reveal: async () => {}, onDidChangeSelection: tree.selectionEmitter.event, onDidChangeVisibility: tree.visibility.event,
+      onDidExpandElement: event("tree"), onDidCollapseElement: event("tree"), onDidChangeCheckboxState: event("tree"),
+      dispose: () => registration.dispose(),
+    };
+  },
+  registerTreeDataProvider,
+  registerWebviewViewProvider: nothing("window.registerWebviewViewProvider"),
   registerWebviewPanelSerializer: nothing("window.registerWebviewPanelSerializer"), registerCustomEditorProvider: nothing("window.registerCustomEditorProvider"),
   registerUriHandler: nothing("window.registerUriHandler"), registerFileDecorationProvider: nothing("window.registerFileDecorationProvider"),
   registerTerminalLinkProvider: nothing("window.registerTerminalLinkProvider"), registerTerminalProfileProvider: nothing("window.registerTerminalProfileProvider"),

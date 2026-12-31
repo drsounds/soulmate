@@ -56,6 +56,9 @@ public sealed class ExtensionHost : ILanguageClient, IDisposable
     public event Action<string, string>? Log;
     public event Action<Exception?>? Exited;
     public event Action<string, string, IReadOnlyList<Problem>>? ProblemsChanged;
+    public event Action<int, string>? TreeViewRegistered;
+    public event Action<int>? TreeViewUnregistered;
+    public event Action<int>? TreeViewChanged;
 
     public async Task StartAsync()
     {
@@ -121,6 +124,17 @@ public sealed class ExtensionHost : ILanguageClient, IDisposable
     /// <summary>Runs a command, and starts the extension that contributes it if necessary.</summary>
     public Task<JsonNode?> ExecuteCommandAsync(string id, JsonArray? arguments = null) =>
         connection.RequestAsync("executeCommand", new JsonObject { ["id"] = id, ["args"] = arguments?.DeepClone() ?? new JsonArray() });
+
+    public async Task<JsonArray> GetTreeChildrenAsync(int id, string? element = null)
+    {
+        return await connection.RequestAsync("treeChildren", new JsonObject { ["id"] = id, ["element"] = element }) as JsonArray ?? [];
+    }
+
+    public void SetTreeViewVisibility(int id, bool visible) =>
+        connection.Notify("treeViewVisibility", new JsonObject { ["id"] = id, ["visible"] = visible });
+
+    public void SetTreeViewSelection(int id, string? element) =>
+        connection.Notify("treeViewSelection", new JsonObject { ["id"] = id, ["handle"] = element });
 
     public void SetActiveEditor(string? uri, TextPosition anchor, TextPosition caret, int tabSize, bool insertSpaces) =>
         connection.Notify("activeEditor", new JsonObject
@@ -261,6 +275,15 @@ public sealed class ExtensionHost : ILanguageClient, IDisposable
                 return null;
             case "unregisterProvider":
                 providers.TryRemove(parameters.Get("id").AsInt() ?? 0, out _);
+                return null;
+            case "registerTreeView":
+                TreeViewRegistered?.Invoke(parameters.Get("id").AsInt() ?? 0, parameters.GetString("viewId")!);
+                return null;
+            case "unregisterTreeView":
+                TreeViewUnregistered?.Invoke(parameters.Get("id").AsInt() ?? 0);
+                return null;
+            case "refreshTreeView":
+                TreeViewChanged?.Invoke(parameters.Get("id").AsInt() ?? 0);
                 return null;
             case "diagnostics":
                 ProblemsChanged?.Invoke("ext:" + parameters.GetString("owner"), FromUri(parameters.GetString("uri")!),
