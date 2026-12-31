@@ -56,6 +56,7 @@ public sealed class SettingsService(string userFile)
             "soulmate.officeTheme": "Office 2003 Blue",
             "soulmate.themedFrame": true,
             "soulmate.tintToolbars": true,
+            "soulmate.themedDialogs": false,
             "update.mode": "default",
             "soulmate.registry": "https://open-vsx.org",
             "soulmate.nuget.source": "https://api.nuget.org/v3/index.json",
@@ -65,6 +66,12 @@ public sealed class SettingsService(string userFile)
             "soulmate.languageServers": {}
         }
         """);
+
+    /// <summary>A copy of the default values of the application.</summary>
+    public static JsonObject DefaultValues => (JsonObject)Defaults.DeepClone();
+
+    /// <summary>Whether only the user can set this, and not a folder or a workspace.</summary>
+    public static bool IsUserOnly(string name) => UserOnly.Contains(name);
 
     private readonly List<JsonObject> extensionDefaults = [];
     private readonly Dictionary<string, JsonObject> folders = new(StringComparer.OrdinalIgnoreCase);
