@@ -136,6 +136,8 @@ The primary side bar has the Explorer, Search, and Extensions, and the secondary
   everywhere, and <kbd>Esc</kbd> cancels. The empty space beside the tabs drags the whole group.
 - *View > Move Tab* does the same without the mouse, and so does a right click on a tab. *Reset Layout* puts everything back.
 
+![A file in the side bar, and the outline beside the files](docs/docking.png)
+
 ## Plugins
 
 *Tools > Plugins* finds plugins on NuGet, and installs, updates, and removes them. *Tools > Preferences* turns them on and off. They run

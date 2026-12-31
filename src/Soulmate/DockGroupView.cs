@@ -12,7 +12,7 @@ internal sealed class DockGroupView : Control
     private Rectangle more;
     private int firstTab;
     private DockItem? hot;
-    private bool hotClose;
+    private bool hotClose, compact;
     private Point? pressed;
     private IReadOnlyList<DockItem> pressedItems = [];
     private DockDrag? drag;
@@ -92,7 +92,15 @@ internal sealed class DockGroupView : Control
         more = Rectangle.Empty;
         DockItem[] items = [.. Group.Tabs];
         int[] widths = [.. items.Select(MeasureTab)];
+        compact = false;
         int left = LogicalToDeviceUnits(3), top = LogicalToDeviceUnits(3), space = ClientSize.Width - left * 2;
+        if (widths.Sum() > space)
+        {
+            // Without space, only the tab in front has a close button.
+            compact = true;
+            for (int i = 0; i < items.Length; i++)
+                widths[i] -= items[i] == Group.Active ? 0 : LogicalToDeviceUnits(22);
+        }
         if (widths.Sum() > space)
         {
             int size = LogicalToDeviceUnits(18);
@@ -126,8 +134,9 @@ internal sealed class DockGroupView : Control
         return new Rectangle(tab.Right - size - LogicalToDeviceUnits(5), tab.Y + (tab.Height - size) / 2, size, size);
     }
 
+    private bool HasClose(DockItem item) => !compact || item == Group.Active;
     private DockItem? TabAt(Point point) => tabs.FirstOrDefault(tab => tab.Bounds.Contains(point)).Item;
-    private bool IsOnClose(Point point) => tabs.Exists(tab => tab.Bounds.Contains(point) && CloseBounds(tab.Bounds).Contains(point));
+    private bool IsOnClose(Point point) => tabs.Exists(tab => HasClose(tab.Item) && tab.Bounds.Contains(point) && CloseBounds(tab.Bounds).Contains(point));
 
     /// <summary>Finds between which tabs something is dropped.</summary>
     /// <returns>The index among the items of the group, or -1 if the point is not on the strip with the tabs.</returns>
@@ -325,9 +334,9 @@ internal sealed class DockGroupView : Control
             g.DrawImage(image, new Rectangle(left - LogicalToDeviceUnits(2), bounds.Y + (bounds.Height - size) / 2, size, size));
             left += LogicalToDeviceUnits(18);
         }
-        TextRenderer.DrawText(g, content.Title, Font, Rectangle.FromLTRB(left, bounds.Y, Math.Max(left, close.X), bounds.Bottom), text,
+        TextRenderer.DrawText(g, content.Title, Font, Rectangle.FromLTRB(left, bounds.Y, Math.Max(left, HasClose(item) ? close.X : bounds.Right - LogicalToDeviceUnits(2)), bounds.Bottom), text,
             TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
-        if (!selected && !isHot)
+        if (!selected && !isHot || !HasClose(item))
             return;
         if (isHot && hotClose)
         {
