@@ -377,4 +377,17 @@ public class HighlightingTests
         Assert.Equal(Color.FromArgb(0x10, 0x20, 0x30), theme.Tint);
         Assert.Equal(Color.FromArgb(0xAA, 0xBB, 0xCC), theme.Accent);
     }
+
+    [Fact]
+    public void UsesEditorBackgroundForOfficeThemeWhenChromeColorsAreMissing()
+    {
+        using TemporaryFolder root = new();
+        ThemeInfo info = new("Test", "test", "vs-dark", root.Write("theme.json", """
+            { "colors": { "editor.background": "#102030" } }
+            """));
+        ColorTheme theme = ColorTheme.Load(info);
+
+        Assert.Equal(Color.FromArgb(0x10, 0x20, 0x30), theme.Tint);
+        Assert.Equal(theme.Tint, theme.Accent);
+    }
 }

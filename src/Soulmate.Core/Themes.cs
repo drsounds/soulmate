@@ -95,11 +95,11 @@ public sealed class ColorTheme
     public Color Foreground => Opaque(Get("editor.foreground", "foreground") ?? (IsDark ? Color.FromArgb(0xD4, 0xD4, 0xD4) : Color.Black));
 
     /// <summary>The color that tints the bars and borders of the window.</summary>
-    public Color? Tint => Opaque(Get("titleBar.activeBackground", "activityBar.background", "statusBar.background", "sideBar.background"));
+    public Color? Tint => Opaque(Get("titleBar.activeBackground", "activityBar.background", "statusBar.background", "sideBar.background", "editor.background"));
 
     /// <summary>The color of selected items and buttons.</summary>
     public Color? Accent => Get("button.background", "focusBorder", "activityBarBadge.background", "list.activeSelectionBackground") is { } color
-        ? Opaque(color) : null;
+        ? Opaque(color) : Tint;
 
     /// <summary>Blends a color with the background of the editor, because native controls have no transparency.</summary>
     public Color Opaque(Color color)
