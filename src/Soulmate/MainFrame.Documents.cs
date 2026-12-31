@@ -291,7 +291,7 @@ public sealed partial class MainFrame
 
     private void Reveal(string path)
     {
-        Explorer.ShowPane(true, true);
+        ShowPanel(Explorer);
         Explorer.Reveal(path);
     }
 

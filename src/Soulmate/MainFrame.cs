@@ -80,15 +80,8 @@ public sealed partial class MainFrame : WFCFrame
         ExtensionList = new ExtensionsPane(this);
         ProblemList = new ProblemsPane(this);
         OutputText = new OutputPane(this);
-        Explorer.Size = Search.Size = ExtensionList.Size = LogicalToDeviceUnits(new Size(270, 400));
-        ProblemList.Size = OutputText.Size = LogicalToDeviceUnits(new Size(600, 180));
-        DockPane(Explorer, DockStyle.Left);
-        AttachPane(Search, Explorer);
-        AttachPane(ExtensionList, Explorer);
-        DockPane(ProblemList, DockStyle.Bottom);
-        AttachPane(OutputText, ProblemList);
-        Explorer.ShowPane(true);
-        ProblemList.ShowPane(true);
+        Outline = new OutlinePane(this);
+        CreatePanels();
 
         AddHandlers();
         DragAcceptFiles();
@@ -109,6 +102,7 @@ public sealed partial class MainFrame : WFCFrame
         ide.SetExtensionRequestHandler(HandleExtensionRequestAsync);
         ide.WorkspaceChanged += WorkspaceChanged;
         ide.SettingsChanged += ApplyAppearance;
+        ide.SettingsChanged += ApplySideBarLocation;
         ide.ThemeChanged += ApplyAppearance;
         ide.ExtensionsChanged += LoadKeyBindings;
         ide.ProblemsChanged += UpdateStatus;
@@ -122,6 +116,7 @@ public sealed partial class MainFrame : WFCFrame
     public ProblemsPane ProblemList { get; }
     public OutputPane OutputText { get; }
     public ExtensionsPane ExtensionList { get; }
+    public OutlinePane Outline { get; }
     public EditorView? ActiveEditor => GetActiveView() as EditorView;
     public EditorDocument? ActiveTextDocument => GetActiveDocument() as EditorDocument;
     /// <summary>The box that is open for commands or files.</summary>
@@ -143,6 +138,7 @@ public sealed partial class MainFrame : WFCFrame
         // The colors that the user has chosen in the Colors dialog were loaded just now, but a color theme wins.
         appliedTheme = null;
         ApplyAppearance();
+        PanelsLoaded();
     }
 
     protected override void OnShown(EventArgs e)
@@ -264,6 +260,7 @@ public sealed partial class MainFrame : WFCFrame
         state["workspace"] = Ide.Workspace.FilePath ?? Ide.Workspace.Folders.FirstOrDefault()?.Path;
         state["files"] = ToArray(Documents.Select(document => document.FilePath).OfType<string>());
         state["activeFile"] = ActiveTextDocument?.FilePath;
+        SavePanels();
         WriteState();
     }
 
@@ -413,6 +410,8 @@ public sealed partial class MainFrame : WFCFrame
             "editorHasDocumentFormattingProvider" or "editorHasFormattingProvider" => editor?.TextDocument is { } document && Ide.ClientsFor(document, LanguageFeatures.Formatting).Count > 0,
             "filesExplorerFocus" or "explorerViewletFocus" => Explorer.HasTreeFocus,
             "explorerViewletVisible" => Explorer.IsPaneVisible,
+            "sideBarVisible" => IsSideBarVisible(SideBar.Primary),
+            "auxiliaryBarVisible" => IsSideBarVisible(SideBar.Secondary),
             "isWindows" => true,
             "isLinux" or "isMac" or "isWeb" or "inDebugMode" or "terminalFocus" => false,
             "workspaceFolderCount" => Ide.Workspace.Folders.Count,

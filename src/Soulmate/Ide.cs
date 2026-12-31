@@ -55,6 +55,12 @@ public sealed class Ide : IDisposable
     public event Action? ThemeChanged;
     public event Action? ExtensionsChanged;
     public event Action? ProblemsChanged;
+    /// <summary>Another editor is active, or none.</summary>
+    public event Action? ActiveChanged;
+    /// <summary>The text of a document has changed.</summary>
+    public event Action? DocumentChanged;
+    /// <summary>A language server or the extensions have started.</summary>
+    public event Action? ClientsChanged;
     /// <summary>A text for a channel of the Output pane. Null clears the channel.</summary>
     public event Action<string, string?>? Output;
 
@@ -232,6 +238,7 @@ public sealed class Ide : IDisposable
             if (contained.Length > 0)
                 await host.ActivateExtensionsAsync(contained);
             await host.ActivateAsync("onStartupFinished");
+            ClientsChanged?.Invoke();
         }
         catch (JsonRpcException exception)
         {
@@ -280,7 +287,15 @@ public sealed class Ide : IDisposable
     // --- Documents and languages -----------------------------------------------------------------
 
     /// <summary>The view that has the documents of extensions as window.activeTextEditor.</summary>
-    public EditorView? Active { get; set; }
+    public EditorView? Active
+    {
+        get;
+        set
+        {
+            field = value;
+            ActiveChanged?.Invoke();
+        }
+    }
 
     public void Add(EditorDocument document)
     {
@@ -294,6 +309,7 @@ public sealed class Ide : IDisposable
         StartServers(document.Language.Id);
         foreach (ILanguageClient client in ClientsFor(document))
             client.Open(document.Key, document.Language.Id, document.CurrentText);
+        DocumentChanged?.Invoke();
     }
 
     public void Remove(EditorDocument document, string? oldKey = null, string? oldLanguage = null)
@@ -317,6 +333,7 @@ public sealed class Ide : IDisposable
         string text = document.CurrentText;
         foreach (ILanguageClient client in ClientsFor(document))
             client.Change(document.Key, text);
+        DocumentChanged?.Invoke();
     }
 
     public void Saved(EditorDocument document)
@@ -402,6 +419,7 @@ public sealed class Ide : IDisposable
             clients.Add(client);
             foreach (EditorDocument document in documents.Where(document => client.Handles(document.Language.Id) && Path.IsPathRooted(document.Key)))
                 client.Open(document.Key, document.Language.Id, document.CurrentText);
+            ClientsChanged?.Invoke();
         }, null);
         client.ProblemsChanged += (owner, path, list) => Post(() => SetProblems(client, owner, path, list));
         void Ended() => Post(() =>

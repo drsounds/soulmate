@@ -18,6 +18,8 @@ public sealed class AppPaths
     public string SettingsFile => Path.Combine(UserData, "User", "settings.json");
     public string KeybindingsFile => Path.Combine(UserData, "User", "keybindings.json");
     public string SnippetsDirectory => Path.Combine(UserData, "User", "snippets");
+    /// <summary>The plugins of the user: .dll files that extend the window.</summary>
+    public string Plugins => Path.Combine(UserData, "Plugins");
     public string StateFile => Path.Combine(UserData, "state.json");
     /// <summary>The extensions of VSCodium. Their themes and grammars are also used here.</summary>
     public static string VSCodiumUserExtensions => Path.Combine(Home, ".vscode-oss", "extensions");

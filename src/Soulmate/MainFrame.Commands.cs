@@ -94,10 +94,15 @@ public sealed partial class MainFrame
         On(IdeCommand.GoToLine, () => ShowPalette(":"), HasEditor);
         foreach ((IdeCommand command, WFCDockablePane pane) in new (IdeCommand, WFCDockablePane)[]
         {
-            (IdeCommand.ViewExplorer, Explorer), (IdeCommand.ViewSearch, Search), (IdeCommand.ViewProblems, ProblemList), (IdeCommand.ViewOutput, OutputText), (IdeCommand.ViewExtensions, ExtensionList)
+            (IdeCommand.ViewExplorer, Explorer), (IdeCommand.ViewSearch, Search), (IdeCommand.ViewProblems, ProblemList), (IdeCommand.ViewOutput, OutputText), (IdeCommand.ViewExtensions, ExtensionList),
+            (IdeCommand.ViewOutline, Outline)
         })
             // A pane behind another tab comes to the front, and one with the focus goes away.
-            On(command, () => pane.ShowPane(!pane.ContainsFocus || !pane.IsPaneVisible, true), null, () => pane.IsPaneVisible);
+            On(command, () => TogglePanel(pane), null, () => pane.IsPaneVisible);
+        On(IdeCommand.PrimarySideBar, () => ToggleSideBar(SideBar.Primary), null, () => IsSideBarVisible(SideBar.Primary));
+        On(IdeCommand.SecondarySideBar, () => ToggleSideBar(SideBar.Secondary), null, () => IsSideBarVisible(SideBar.Secondary));
+        On(IdeCommand.FlipSideBars, FlipSideBars);
+        OnAsync(IdeCommand.MovePanel, ChoosePanelToMoveAsync);
         On(IdeCommand.WordWrap, () => ActiveEditor!.WordWrap = !ActiveEditor.WordWrap, HasEditor, () => ActiveEditor?.WordWrap == true);
         On(IdeCommand.Whitespace, () => ActiveEditor!.Editor.ViewWhitespace = ActiveEditor.Editor.ViewWhitespace == ScintillaNET.WhitespaceMode.Invisible
             ? ScintillaNET.WhitespaceMode.VisibleAlways : ScintillaNET.WhitespaceMode.Invisible, HasEditor, () => ActiveEditor is { } view && view.Editor.ViewWhitespace != ScintillaNET.WhitespaceMode.Invisible);
@@ -155,15 +160,20 @@ public sealed partial class MainFrame
             using OpenFileDialog dialog = new() { Filter = "Extensions (*.vsix)|*.vsix" };
             if (dialog.ShowDialog(this) == DialogResult.OK)
             {
-                ExtensionList.ShowPane(true, true);
+                ShowPanel(ExtensionList);
                 Run(() => ExtensionList.InstallFileAsync(dialog.FileName));
             }
         });
         OnAsync(IdeCommand.RestartExtensions, Ide.RestartServicesAsync);
         On(IdeCommand.ShowRecommendations, () =>
         {
-            ExtensionList.ShowPane(true, true);
+            ShowPanel(ExtensionList);
             ExtensionList.Search("@recommended");
+        });
+        On(IdeCommand.OpenPlugins, () =>
+        {
+            Directory.CreateDirectory(Ide.Paths.Plugins);
+            Process.Start("explorer.exe", $"\"{Ide.Paths.Plugins}\"");
         });
         On(IdeCommand.Documentation, () => OpenUrl(Repository + "#readme"));
         On(IdeCommand.ReportIssue, () => OpenUrl(Repository + "/issues"));
@@ -226,7 +236,7 @@ public sealed partial class MainFrame
                 ExecuteCommand(IdeCommand.OpenSettings);
                 return (true, null);
             case "workbench.extensions.search":
-                ExtensionList.ShowPane(true, true);
+                ShowPanel(ExtensionList);
                 ExtensionList.Search(first.AsString() ?? "");
                 return (true, null);
             case "workbench.action.reloadWindow":
@@ -664,7 +674,7 @@ public sealed partial class MainFrame
 
     public void ShowSearch(string? text, string? include)
     {
-        Search.ShowPane(true, true);
+        ShowPanel(Search);
         Search.Start(text is not null && text.Contains('\n') ? null : text, include);
     }
 
