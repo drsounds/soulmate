@@ -433,6 +433,7 @@ public class WindowTests
                 Assert.Equal(0, file.DropDown.Opacity);
                 await Harness.Until(() => file.DropDown.Opacity == 1, "the menu to fade in");
                 file.HideDropDown();
+                await Harness.Until(() => !file.DropDown.Visible, "the menu to hide");
 
                 EditorView editor = frame.OpenFile(Path.Combine(folder.Path, "README.md"))!.View!;
                 foreach (Control group in new[] { editor.Parent!, frame.Explorer.Parent! })
@@ -442,6 +443,7 @@ public class WindowTests
                     await Harness.Until(() => menu.Opacity == 1, "the tab menu to fade in");
                     Assert.Contains(menu.Items.OfType<ToolStripMenuItem>(), item => item.Text == "&Close");
                     menu.Close();
+                    await Harness.Until(() => !menu.Visible, "the tab menu to hide");
                 }
             }
             finally
