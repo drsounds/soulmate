@@ -70,7 +70,7 @@ public sealed class EditorDocument : WFCDocument
 }
 
 /// <summary>Opens every file as a text.</summary>
-public sealed class EditorTemplate : WFCMultiDocTemplate<EditorDocument, EditorView>
+public sealed class EditorTemplate : WFCMultiDocTemplate<EditorDocument, EditorHost>
 {
     private readonly Ide ide;
 
@@ -83,10 +83,19 @@ public sealed class EditorTemplate : WFCMultiDocTemplate<EditorDocument, EditorV
         Description = "A text file";
         FileExtension = ".txt";
         DocumentFactory = () => new EditorDocument(ide);
-        ViewFactory = () => new EditorView(ide);
+        ViewFactory = () => new EditorHost(new EditorView(ide), view => Opened?.Invoke(view));
     }
 
+    /// <summary>Occurs when a document needs a tab for its view, before the view gets the text.</summary>
+    public event Action<EditorView>? Opened;
     public event Action<EditorDocument, string?>? Saved;
+
+    public override WFCView CreateView(WFCDocument document)
+    {
+        EditorHost host = (EditorHost)base.CreateView(document);
+        host.Editor.Document = document;
+        return host;
+    }
 
     public override void SetDefaultTitle(WFCDocument document)
     {

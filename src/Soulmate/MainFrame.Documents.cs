@@ -8,17 +8,64 @@ public sealed partial class MainFrame
 {
     private readonly List<(string Path, TextPosition Position)> history = [];
     private int historyIndex = -1;
-    private bool checkingFiles, travelling;
+    private const string FilePrefix = "file:", UntitledPrefix = "untitled:";
+    private bool checkingFiles, travelling, closing;
+    private DockItem? moving;
 
     /// <summary>The documents in the order of their tabs.</summary>
-    private IEnumerable<EditorDocument> Documents => tabs.TabPages.Cast<TabPage>().Select(page => page.Tag).OfType<EditorDocument>();
+    private IEnumerable<EditorDocument> Documents => DocumentsOf(Docks.Layout.Items);
 
     public EditorDocument? FindDocument(string key) => Ide.Documents.FirstOrDefault(document => Workspace.PathEquals(document.Key, key));
 
+    private static IEnumerable<EditorDocument> DocumentsOf(IEnumerable<DockItem> items) => items.Select(item => DockTab.Of(item)?.Control).OfType<EditorView>().Select(view => view.TextDocument).OfType<EditorDocument>();
+
+    private static string NameOf(EditorDocument document) => document.FilePath is { } path ? FilePrefix + path : UntitledPrefix + document.Title;
+
     private void Show(EditorDocument document)
+    {
+        if (document.View is { } view && Docks.Find(view) is { } item)
+            Docks.Show(item);
+        Select(document);
+    }
+
+    /// <summary>Tells the base class which document commands are for.</summary>
+    private void Select(EditorDocument document)
     {
         if (tabs.TabPages.Cast<TabPage>().FirstOrDefault(page => page.Tag == document) is { } page)
             tabs.SelectedTab = page;
+    }
+
+    /// <summary>The base class has chosen a document, such as one that was opened again.</summary>
+    private void DocumentSelected()
+    {
+        if (closing)
+            return;
+        if (ActiveEditor is { } view && Docks.Find(view) is { } item)
+            Docks.Show(item);
+        ActiveEditorChanged();
+    }
+
+    /// <summary>Gives a new view its tab.</summary>
+    private void EditorOpened(EditorView view)
+    {
+        EditorDocument document = view.TextDocument!;
+        string name = NameOf(document);
+        if (Docks.Layout.Find(name) is { Content: not null })
+            name += $"#{Guid.NewGuid():N}";
+        DockItem item = Docks.Layout.Add(name, new DockTab(view, () => document.Title + (document.IsModified ? "*" : ""), null, () => document.FilePath, () => view.Editor.Focus()), DockPlace.Main);
+        document.ModifiedChanged += (_, _) => Docks.TitlesChanged();
+        view.Closed += _ =>
+        {
+            // A file that was renamed comes back at the same place.
+            if (Docks.Find(view) is not { } closed)
+                return;
+            if (moving == closed)
+                closed.Content = null;
+            else
+                Docks.Layout.Remove(closed);
+            Docks.Update();
+        };
+        Docks.Show(item);
     }
 
     // --- Open ------------------------------------------------------------------------------------
@@ -31,7 +78,9 @@ public sealed partial class MainFrame
             return null;
         Prepare(document);
         AddRecent(path);
-        document.View?.Editor.Focus();
+        // It may have been open behind another tab.
+        Show(document);
+        FocusEditor();
         return document;
     }
 
@@ -73,6 +122,7 @@ public sealed partial class MainFrame
             document.View!.ReplaceText(text, false);
             document.SetModified(true);
         }
+        FocusEditor();
         return document;
     }
 
@@ -187,6 +237,9 @@ public sealed partial class MainFrame
     {
         if (oldKey is not null)
         {
+            if (Docks.Find(document.View!) is { } item)
+                item.Name = NameOf(document);
+            Docks.TitlesChanged();
             string language = document.Language.Id;
             Ide.Remove(document, oldKey, language);
             if (!document.HasFixedLanguage)
@@ -253,23 +306,57 @@ public sealed partial class MainFrame
             return false;
         foreach (EditorDocument document in discarded)
             document.SetModified(false);
-        foreach (EditorDocument document in documents)
+        DockGroup? group = ActiveTab?.Group;
+        closing = true;
+        try
         {
-            // The tab at the right becomes active, not always the first one.
-            int index = tabs.SelectedIndex;
-            CloseDocument(document);
-            if (tabs.TabCount > 0)
-                tabs.SelectedIndex = Math.Clamp(index, 0, tabs.TabCount - 1);
+            foreach (EditorDocument document in documents)
+                CloseDocument(document);
         }
+        finally
+        {
+            closing = false;
+        }
+        // The tab at the right becomes active, or else the editor that was used last.
+        if (Docks.Layout.Items.Where(item => DockTab.Of(item)?.Control is EditorView)
+            .OrderByDescending(item => item.Group == group && group?.Active == item).ThenByDescending(item => item.Group!.Active == item).ThenByDescending(item => item.LastUsed).FirstOrDefault() is { } next)
+            Select(((EditorView)DockTab.Of(next)!.Control).TextDocument!);
         ActiveEditorChanged();
         FocusEditor();
         return true;
     }
 
-    private void ShowTabMenu(Point location)
+    /// <summary>Closes files, after asking about changes, and hides panels.</summary>
+    public bool CloseTabs(IReadOnlyList<DockItem> items)
     {
-        if (ActiveTextDocument is not { } document)
-            return;
+        EditorDocument[] documents = [.. DocumentsOf(items)];
+        DockItem[] panels = [.. items.Where(item => DockTab.Of(item)?.Control is not EditorView)];
+        if (documents.Length > 0 && !CloseEditors(documents))
+            return false;
+        bool focused = panels.Contains(Docks.ActiveItem);
+        Array.ForEach(panels, Docks.Layout.Close);
+        Docks.Update();
+        if (focused)
+            FocusEditor();
+        return true;
+    }
+
+    /// <summary>The panel that was used last, if it is a tab of the main view or of a window.</summary>
+    private DockItem? ActivePanelTab => Docks.ActiveItem is { } item && DockTab.Of(item)?.Control is not EditorView && IsMainTab(item) ? item : null;
+
+    private void CloseActiveTab()
+    {
+        if (ActivePanelTab is { } item)
+            CloseTabs([item]);
+        else
+            CloseEditor(ActiveTextDocument!);
+    }
+
+    private void ShowTabMenu(DockItem chosen, Point location)
+    {
+        EditorDocument? document = DocumentsOf([chosen]).FirstOrDefault();
+        DockGroup group = chosen.Group!;
+        DockItem[] others = [.. group.Tabs.Where(item => item != chosen)];
         ContextMenuStrip menu = new();
         void Add(string text, Action action, bool enabled = true)
         {
@@ -277,9 +364,26 @@ public sealed partial class MainFrame
             item.Click += (_, _) => action();
             menu.Items.Add(item);
         }
-        Add("&Close", () => CloseEditor(document));
-        Add("Close &Others", () => CloseEditors([.. Documents.Where(other => other != document)]), tabs.TabCount > 1);
-        Add("Close &All", () => CloseEditors([.. Documents]));
+        Add("&Close", () => CloseTabs([chosen]));
+        Add("Close &Others", () => CloseTabs(others), others.Length > 0);
+        Add("Close &All", () => CloseTabs([chosen, .. others]));
+        menu.Items.Add(new ToolStripSeparator());
+        Add("Split Ri&ght", () => SplitTab(chosen, DockZone.Right), others.Length > 0);
+        Add("Split &Down", () => SplitTab(chosen, DockZone.Bottom), others.Length > 0);
+        ToolStripMenuItem move = new("&Move to");
+        foreach (DockPlace place in PlacesFor(chosen))
+        {
+            ToolStripMenuItem item = new(Describe(place));
+            item.Click += (_, _) => MoveTab(chosen, place);
+            move.DropDownItems.Add(item);
+        }
+        menu.Items.Add(move);
+        if (document is null)
+        {
+            menu.Closed += (_, _) => BeginInvoke(menu.Dispose);
+            menu.Show(location);
+            return;
+        }
         menu.Items.Add(new ToolStripSeparator());
         Add("Copy &Path", () => Clipboard.SetText(document.FilePath!), document.FilePath is not null);
         Add("Copy &Relative Path", () => Clipboard.SetText(Ide.Workspace.AsRelativePath(document.FilePath!)), document.FilePath is not null);
@@ -345,8 +449,15 @@ public sealed partial class MainFrame
             string? changed = document.IsModified ? document.CurrentText : null;
             TextPosition caret = document.View!.CaretPosition;
             document.SetModified(false);
+            moving = Docks.Find(document.View);
+            if (moving is not null)
+                moving.Name = FilePrefix + path;
             CloseDocument(document);
-            if (OpenFile(path) is not { } moved)
+            EditorDocument? moved = OpenFile(path);
+            if (moved is null)
+                Docks.Layout.Remove(item => item == moving);
+            moving = null;
+            if (moved is null)
                 continue;
             if (changed is not null)
             {

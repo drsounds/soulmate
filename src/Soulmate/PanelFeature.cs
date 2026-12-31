@@ -22,7 +22,7 @@ public abstract class PanelFeature : WFCFeature
         CommandMap.OnUpdateCommandUI(ShowCommand, state =>
         {
             state.Enable(panel is not null);
-            state.SetCheck(panel?.IsPaneVisible == true);
+            state.SetCheck(panel is not null && main?.IsPanelVisible(panel) == true);
         });
     }
 

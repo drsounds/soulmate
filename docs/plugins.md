@@ -37,7 +37,9 @@ public sealed class StatisticsPane : IdePane { /* The controls */ }
 
 - `WFCPlugin` is what Soulmate looks for. The class has to be public, with a constructor without parameters.
 - `PanelFeature` adds a panel to `SideBar.Primary` or `SideBar.Secondary`, and a command for it to the *View* menu. The user can move
-  the panel, and Soulmate remembers where.
+  the panel anywhere, also between the files, and Soulmate remembers where.
+- `MainFrame.ShowPanel`, `IsPanelVisible`, and `MovePanel` show and move a panel. `ShowPane` and `DockSide` of `WFCDockablePane` have
+  no effect on it.
 - `IdePane` is a panel in the colors of the theme. `Main` is the window, with the active editor and the commands. `Ide` has the
   workspace, the settings, and the events `ActiveChanged` and `DocumentChanged`.
 

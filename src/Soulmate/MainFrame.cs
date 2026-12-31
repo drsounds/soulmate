@@ -30,7 +30,6 @@ public sealed partial class MainFrame : WFCFrame
     private readonly NotificationBar notifications = new();
     private readonly WFCStatusBar statusBar = new();
     private readonly TabControl tabs;
-    private readonly DocumentTabs documentTabs;
     private readonly EditorTemplate template;
     private readonly List<(ToolStripMenuItem Item, string Id)> menuItems = [];
     private readonly Dictionary<string, object?> customContext = [];
@@ -52,23 +51,18 @@ public sealed partial class MainFrame : WFCFrame
         Icon = Icons.CreateIcon("soulmate");
         Size = LogicalToDeviceUnits(new Size(1240, 800));
         StartPosition = FormStartPosition.CenterScreen;
+        LoadState();
+        // The base class keeps the documents in a TabControl, which only knows the order. The tabs that the user sees are those of Docks.
         tabs = Controls.OfType<TabControl>().Single();
-        tabs.ShowToolTips = true;
-        documentTabs = new DocumentTabs(tabs, () =>
-        [
-            ("Go to File", KeyText(IdeCommand.GoToFile)), ("Show All Commands", KeyText(IdeCommand.CommandPalette)),
-            ("Open Folder", KeyText(IdeCommand.OpenFolder)), ("Find in Files", KeyText(IdeCommand.FindInFiles))
-        ]);
-        documentTabs.CloseRequested += page =>
-        {
-            if (page.Tag is EditorDocument document)
-                CloseEditor(document);
-        };
-        documentTabs.MenuRequested += ShowTabMenu;
-        tabs.SelectedIndexChanged += (_, _) => ActiveEditorChanged();
+        tabs.Dock = DockStyle.None;
+        tabs.Bounds = new Rectangle(-10, -10, 1, 1);
+        tabs.Enabled = tabs.TabStop = false;
+        tabs.SelectedIndexChanged += (_, _) => DocumentSelected();
+        Docks = CreateDocks();
+        // Behind the bar for notifications, which gets its space first.
+        Controls.Add(Docks.Area);
         Controls.Add(notifications);
 
-        LoadState();
         LoadKeyBindings();
         CreateMenus();
         CreateToolBars();
@@ -90,6 +84,7 @@ public sealed partial class MainFrame : WFCFrame
             FillEditorMenu();
             e.Cancel = false;
         };
+        template.Opened += EditorOpened;
         template.Saved += DocumentSaved;
         tasks.Started += () => ShowOutput(TaskRunner.Channel, false);
         watcher.Changed += FilesChanged;
@@ -117,7 +112,9 @@ public sealed partial class MainFrame : WFCFrame
     public OutputPane OutputText { get; }
     public ExtensionsPane ExtensionList { get; }
     public OutlinePane Outline { get; }
-    public EditorView? ActiveEditor => GetActiveView() as EditorView;
+    /// <summary>All tabs of files and panels, and where they are.</summary>
+    public DockWorkspace Docks { get; }
+    public EditorView? ActiveEditor => (GetActiveView() as EditorHost)?.Editor;
     public EditorDocument? ActiveTextDocument => GetActiveDocument() as EditorDocument;
     /// <summary>The box that is open for commands or files.</summary>
     public QuickPick? CurrentPick { get; private set; }
@@ -138,12 +135,14 @@ public sealed partial class MainFrame : WFCFrame
         // The colors that the user has chosen in the Colors dialog were loaded just now, but a color theme wins.
         appliedTheme = null;
         ApplyAppearance();
-        PanelsLoaded();
+        PluginsLoaded();
     }
 
     protected override void OnShown(EventArgs e)
     {
         base.OnShown(e);
+        // Windows with tabs can only open now.
+        Docks.Update();
         Run(StartAsync);
     }
 
@@ -163,6 +162,7 @@ public sealed partial class MainFrame : WFCFrame
         string? active = restore ? state.GetString("activeFile") : null;
         if (folder is null || !await OpenWorkspaceAsync(folder, false))
             await Ide.OpenAsync(Workspace.Empty());
+        (DockItem Item, DockGroup Group)[] inFront = [.. Docks.Layout.Groups.Where(group => group.Chosen is not null).Select(group => (group.Chosen!, group))];
         foreach ((string path, TextPosition? position) in files)
         {
             if (!File.Exists(path) && MessageBox.Show(this, $"{path} does not exist. Create it?", "Soulmate", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
@@ -170,6 +170,13 @@ public sealed partial class MainFrame : WFCFrame
             if (File.Exists(path))
                 OpenLocation(path, position is { } at ? new TextRange(at, at) : null);
         }
+        Docks.Layout.Remove(item => item.Content is null && item.Name.StartsWith(FilePrefix));
+        foreach ((DockItem item, DockGroup group) in inFront)
+        {
+            if (item.HasTab && item.Group == group)
+                group.Choose(item);
+        }
+        Docks.Update();
         if (active is not null && FindDocument(active) is { } document)
             Show(document);
         restored = true;
@@ -197,6 +204,7 @@ public sealed partial class MainFrame : WFCFrame
     {
         if (disposing)
         {
+            Docks.Dispose();
             CurrentPick?.Close();
             watcher.Dispose();
             tasks.Dispose();
@@ -260,7 +268,7 @@ public sealed partial class MainFrame : WFCFrame
         state["workspace"] = Ide.Workspace.FilePath ?? Ide.Workspace.Folders.FirstOrDefault()?.Path;
         state["files"] = ToArray(Documents.Select(document => document.FilePath).OfType<string>());
         state["activeFile"] = ActiveTextDocument?.FilePath;
-        SavePanels();
+        SaveLayout();
         WriteState();
     }
 
@@ -312,14 +320,12 @@ public sealed partial class MainFrame : WFCFrame
     {
         base.OnChangeVisualManager();
         // Can be called by the constructor of the base class.
-        tabs?.Invalidate();
+        Docks?.Repaint();
     }
 
     private void UpdateTitle()
     {
         Text = Ide.Workspace.IsEmpty ? "Soulmate" : $"{Ide.Workspace.Name} - Soulmate";
-        foreach (TabPage page in tabs.TabPages)
-            page.ToolTipText = (page.Tag as EditorDocument)?.FilePath ?? "";
     }
 
     // --- Keys ------------------------------------------------------------------------------------
@@ -397,7 +403,7 @@ public sealed partial class MainFrame : WFCFrame
         return name switch
         {
             "editorTextFocus" or "editorFocus" or "textInputFocus" or "inputFocus" when focused => true,
-            "textInputFocus" or "inputFocus" => FindFocus(this) is TextBoxBase,
+            "textInputFocus" or "inputFocus" => FindFocus() is TextBoxBase,
             "editorTextFocus" or "editorFocus" or "editorReadonly" => false,
             "editorIsOpen" => editor is not null,
             "editorHasSelection" => editor is not null && editor.Editor.SelectionStart != editor.Editor.SelectionEnd,
@@ -409,7 +415,7 @@ public sealed partial class MainFrame : WFCFrame
             "suggestWidgetVisible" => editor?.Editor.AutoCActive == true,
             "editorHasDocumentFormattingProvider" or "editorHasFormattingProvider" => editor?.TextDocument is { } document && Ide.ClientsFor(document, LanguageFeatures.Formatting).Count > 0,
             "filesExplorerFocus" or "explorerViewletFocus" => Explorer.HasTreeFocus,
-            "explorerViewletVisible" => Explorer.IsPaneVisible,
+            "explorerViewletVisible" => IsPanelVisible(Explorer),
             "sideBarVisible" => IsSideBarVisible(SideBar.Primary),
             "auxiliaryBarVisible" => IsSideBarVisible(SideBar.Secondary),
             "isWindows" => true,
@@ -421,13 +427,17 @@ public sealed partial class MainFrame : WFCFrame
         };
     }
 
-    private static Control? FindFocus(ContainerControl container)
+    private Control? FindFocus()
     {
-        Control? control = container.ActiveControl;
+        Control? control = (ActiveForm as DockWindow ?? (ContainerControl)this).ActiveControl;
         while (control is ContainerControl { ActiveControl: { } inner })
             control = inner;
         return control;
     }
 
-    public void FocusEditor() => ActiveEditor?.Editor.Focus();
+    public void FocusEditor()
+    {
+        if (ActiveEditor is { } view && Docks.Find(view) is { } item)
+            Docks.Activate(item);
+    }
 }
