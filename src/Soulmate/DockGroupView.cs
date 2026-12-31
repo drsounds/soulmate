@@ -255,6 +255,7 @@ internal sealed class DockGroupView : Control
     private void ShowTabList()
     {
         ContextMenuStrip menu = new();
+        WFCPopupMenu.EnableAnimation(menu);
         foreach (DockItem item in Group.Tabs)
         {
             DockTab tab = DockTab.Of(item)!;

@@ -358,6 +358,7 @@ public sealed partial class MainFrame
         DockGroup group = chosen.Group!;
         DockItem[] others = [.. group.Tabs.Where(item => item != chosen)];
         ContextMenuStrip menu = new();
+        WFCPopupMenu.EnableAnimation(menu);
         void Add(string text, Action action, bool enabled = true)
         {
             ToolStripMenuItem item = new(text) { Enabled = enabled };

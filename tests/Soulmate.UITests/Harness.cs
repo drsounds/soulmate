@@ -18,6 +18,25 @@ internal static class Harness
     [DllImport("user32.dll")]
     private static extern nint SendMessage(nint window, int message, nint wide, nint @long);
 
+    [DllImport("user32.dll")]
+    private static extern bool EnumThreadWindows(uint threadId, Func<nint, nint, bool> callback, nint parameter);
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetCurrentThreadId();
+
+    public static ContextMenuStrip RightClickFirstTab(Control group)
+    {
+        SendMessage(group.Handle, 0x205, 0, (nint)(14 << 16 | 12));
+        ContextMenuStrip? menu = null;
+        EnumThreadWindows(GetCurrentThreadId(), (window, _) =>
+        {
+            if (Control.FromHandle(window) is ContextMenuStrip { Visible: true } found)
+                menu = found;
+            return true;
+        }, 0);
+        return menu ?? throw new InvalidOperationException("The tab menu did not open.");
+    }
+
     /// <summary>Drags the first tab of a group to a point of the screen, with the messages that the mouse would send.</summary>
     public static async Task DragFirstTab(Control group, Point target)
     {
