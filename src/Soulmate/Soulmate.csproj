@@ -10,7 +10,7 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="DrSounds.WFC" Version="0.3.3" />
+    <PackageReference Include="DrSounds.WFC" Version="0.3.4" />
     <PackageReference Include="Scintilla5.NET" Version="7.1.1" />
     <ProjectReference Include="..\Soulmate.Core\Soulmate.Core.csproj" />
   </ItemGroup>
