@@ -14,10 +14,11 @@ Extensions run in a process of [Deno](https://deno.com), with a `vscode` module 
 - commands, with keys and menus from `package.json`
 - completion, hover, definitions, references, formatting, renaming, symbols, and diagnostics
 - text documents and editors, edits, and file watching
+- tree data providers, shown as primary side-bar panels with item commands and contributed menus
 - messages, input boxes, quick picks, output channels, and status bar items
 - settings, storage, and secrets of extensions
 
-Webviews, custom editors, tree views, notebooks, debug adapters, test and comment controllers, and source control are missing. An
+Webviews, custom editors, notebooks, debug adapters, test and comment controllers, and source control are missing. An
 extension that uses them still starts, and the Output pane says what was missing.
 
 ## Security

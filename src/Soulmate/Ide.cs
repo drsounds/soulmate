@@ -54,6 +54,7 @@ public sealed class Ide : IDisposable
     public event Action? SettingsChanged;
     public event Action? ThemeChanged;
     public event Action? ExtensionsChanged;
+    public event Action<ExtensionHost>? ExtensionHostStarting;
     public event Action? ProblemsChanged;
     /// <summary>Another editor is active, or none.</summary>
     public event Action? ActiveChanged;
@@ -227,6 +228,7 @@ public sealed class Ide : IDisposable
             Write("Extensions", "The extension host has ended. Choose Extensions: Restart Extension Host to start it again.");
         });
         Extensions = host;
+        ExtensionHostStarting?.Invoke(host);
         clients.Add(host);
         try
         {

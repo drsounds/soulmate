@@ -44,7 +44,11 @@ public sealed partial class MainFrame
         docks.CloseRequested += items => CloseTabs(items);
         docks.MenuRequested += ShowTabMenu;
         // What plugins see of their panes.
-        docks.Changed += () => panels.ForEach(panel => panel.Pane.ShowPane(IsPanelVisible(panel.Pane)));
+        docks.Changed += () =>
+        {
+            panels.ForEach(panel => panel.Pane.ShowPane(IsPanelVisible(panel.Pane)));
+            extensionTrees.Values.ToList().ForEach(pane => pane.SetVisible(IsPanelVisible(pane)));
+        };
         return docks;
     }
 

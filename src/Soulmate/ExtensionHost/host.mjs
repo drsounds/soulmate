@@ -121,7 +121,11 @@ onMessage((method, params, id) => {
       if (!commandHandlers.has(params.id)) await activateByEvent(`onCommand:${params.id}`);
       const handler = commandHandlers.get(params.id);
       if (!handler) throw new Error(`command '${params.id}' not found`);
-      const args = (params.args ?? []).map((item) => typeof item?.$uri === "string" ? Uri.parse(item.$uri) : item);
+      const args = (params.args ?? []).map((item) => {
+        if (typeof item?.$uri === "string") return Uri.parse(item.$uri);
+        if (item?.$treeItem) return host.resolveTreeItem(item.$treeItem);
+        return item;
+      });
       const result = await handler(...args);
       // Many commands return objects of their own, which cannot be sent.
       try { return JSON.parse(JSON.stringify(result ?? null)); } catch { return null; }
@@ -147,6 +151,9 @@ onMessage((method, params, id) => {
       if (params.position) params.position = new Position(params.position.line, params.position.character);
       return host.provide(params, source.token).finally(() => cancellations.delete(id));
     }
+    case "treeChildren": return host.getTreeChildren(params);
+    case "treeViewVisibility": return host.setTreeViewVisibility(params);
+    case "treeViewSelection": return host.setTreeViewSelection(params);
     case "$/cancelRequest": cancellations.get(params.id)?.cancel(); return null;
     case "deactivate": return Promise.allSettled([...state.extensions.values()].filter((item) => item.active).map(async (item) => {
       try { await item.code.deactivate?.(); } finally { item.context.subscriptions.forEach((entry) => { try { entry.dispose?.(); } catch { /* It is ending anyway. */ } }); }

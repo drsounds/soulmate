@@ -166,9 +166,10 @@ public sealed partial class MainFrame
     }
 
     /// <summary>Adds the commands of extensions to a context menu, as contributes.menus says.</summary>
-    public void AddContributedItems(ToolStripItemCollection items, string location, string? path, bool isFolder)
+    public void AddContributedItems(ToolStripItemCollection items, string location, string? path, bool isFolder,
+        IReadOnlyDictionary<string, object?>? contextValues = null, JsonArray? commandArguments = null)
     {
-        object? Context(string name) => name switch
+        object? Context(string name) => contextValues?.TryGetValue(name, out object? value) == true ? value : name switch
         {
             "explorerResourceIsFolder" => isFolder,
             "resourceExtname" => Path.GetExtension(path),
@@ -187,7 +188,20 @@ public sealed partial class MainFrame
                     items.Add(new ToolStripSeparator());
                 first = false;
                 ToolStripMenuItem item = new(found.Title.Replace("&", "&&")) { ShortcutKeyDisplayString = KeyText(id) };
-                item.Click += (_, _) => Run(() => RunCommandAsync(id, path is null ? null : new JsonArray(ExtensionHost.ToUri(path))));
+                JsonArray? arguments = commandArguments?.DeepClone() as JsonArray;
+                if (entry.Get("args") is JsonArray contributed)
+                {
+                    arguments ??= [];
+                    foreach (JsonNode? argument in contributed)
+                        arguments.Add(argument?.DeepClone());
+                }
+                else if (entry.Get("args") is { } argument)
+                {
+                    arguments ??= [];
+                    arguments.Add(argument.DeepClone());
+                }
+                item.Click += (_, _) => Run(() => RunCommandAsync(id, arguments?.DeepClone() as JsonArray
+                    ?? (path is null ? null : new JsonArray(ExtensionHost.ToUri(path)))));
                 items.Add(item);
             }
         }

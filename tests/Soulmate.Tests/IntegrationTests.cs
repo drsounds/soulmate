@@ -192,6 +192,40 @@ public class ExtensionHostTests
     }
 
     [Fact]
+    public async Task TreeDataProviderReturnsItemsAndCommandArguments()
+    {
+        await using Host host = new();
+        TaskCompletionSource<(int Id, string ViewId)> registered = new();
+        await host.StartAsync(host.Create("demo", """
+            { "name": "demo", "publisher": "test", "version": "1.0.0", "main": "main.js", "activationEvents": ["*"] }
+            """, """
+            const vscode = require("vscode");
+            exports.activate = () => {
+              vscode.commands.registerCommand("demo.select", (item) => item.name);
+              vscode.window.registerTreeDataProvider("demo.view", {
+                getChildren: (element) => element ? [] : [{ name: "root" }],
+                getTreeItem: (element) => {
+                  const item = new vscode.TreeItem(element.name, vscode.TreeItemCollapsibleState.None);
+                  item.command = { command: "demo.select", arguments: [element] };
+                  return item;
+                }
+              });
+            };
+            """));
+        host.Client.TreeViewRegistered += (id, viewId) => registered.TrySetResult((id, viewId));
+        await host.Client.ActivateAsync("onStartupFinished").WaitAsync(Limit);
+
+        (int id, string viewId) = await registered.Task.WaitAsync(Limit);
+        Assert.Equal("demo.view", viewId);
+        JsonObject item = Assert.IsType<JsonObject>(Assert.Single(await host.Client.GetTreeChildrenAsync(id)));
+        Assert.Equal("root", item.GetString("label"));
+        Assert.False(item.Get("collapsible").AsBool());
+        Assert.Equal("demo.select", item.Get("command").AsString());
+        JsonArray arguments = Assert.IsType<JsonArray>(item["arguments"]);
+        Assert.Equal("root", (await host.Client.ExecuteCommandAsync("demo.select", arguments))?.AsString());
+    }
+
+    [Fact]
     public async Task OneBadExtensionDoesNotStopTheOthers()
     {
         await using Host host = new();
