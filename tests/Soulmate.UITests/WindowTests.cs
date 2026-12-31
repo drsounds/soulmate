@@ -419,6 +419,39 @@ public class WindowTests
     }
 
     [Fact]
+    public void MenusFade()
+    {
+        using TestFolder folder = CreateSample();
+        Harness.Run(folder.Path, async frame =>
+        {
+            WFCMenuAnimationType previous = WFCPopupMenu.GetAnimationType();
+            WFCPopupMenu.SetAnimationType(WFCMenuAnimationType.Fade);
+            try
+            {
+                ToolStripMenuItem file = (ToolStripMenuItem)frame.MainMenuStrip!.Items[0];
+                file.ShowDropDown();
+                Assert.Equal(0, file.DropDown.Opacity);
+                await Harness.Until(() => file.DropDown.Opacity == 1, "the menu to fade in");
+                file.HideDropDown();
+
+                EditorView editor = frame.OpenFile(Path.Combine(folder.Path, "README.md"))!.View!;
+                foreach (Control group in new[] { editor.Parent!, frame.Explorer.Parent! })
+                {
+                    ContextMenuStrip menu = Harness.RightClickFirstTab(group);
+                    Assert.Equal(0, menu.Opacity);
+                    await Harness.Until(() => menu.Opacity == 1, "the tab menu to fade in");
+                    Assert.Contains(menu.Items.OfType<ToolStripMenuItem>(), item => item.Text == "&Close");
+                    menu.Close();
+                }
+            }
+            finally
+            {
+                WFCPopupMenu.SetAnimationType(previous);
+            }
+        });
+    }
+
+    [Fact]
     public void LoadsAPlugin()
     {
         using TestFolder folder = CreateSample();

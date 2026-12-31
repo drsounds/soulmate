@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using DrSounds.WFC;
 using Soulmate.Core;
 
 namespace Soulmate;
@@ -127,6 +128,7 @@ public sealed class ExtensionTreePane : IdePane
         if (node is null)
             return;
         ContextMenuStrip menu = new();
+        WFCPopupMenu.EnableAnimation(menu);
         JsonObject? descriptor = node.Tag as JsonObject;
         string? contextValue = descriptor?.GetString("contextValue");
         Main.AddContributedItems(menu.Items, "view/item/context", null, false,
