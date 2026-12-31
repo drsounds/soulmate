@@ -1,4 +1,4 @@
-# Makes artifacts/Soulmate-<version>-setup.exe, whose Soulmate runs without an installed .NET.
+# Makes artifacts/Soulmate-<version>-setup.exe, whose Soulmate runs without an installed .NET, and the package for NuGet that contains it.
 param([string]$Folder)
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
@@ -31,3 +31,5 @@ $setup = Join-Path $root "artifacts\Soulmate-$version-setup.exe"
 & (Join-Path $root "tools\nsis\nsis-3.13\makensis.exe") /V2 /WX "/DVERSION=$version" "/DSOURCE=$target" "/DREMOVE=$remove" "/DSIZE=$size" "/DOUTPUT=$setup" (Join-Path $PSScriptRoot "installer.nsi")
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 Write-Host "$setup ($([math]::Round((Get-Item $setup).Length / 1MB)) MB)"
+dotnet pack (Join-Path $PSScriptRoot "package\DrSounds.Soulmate.Internal.App.csproj") --configuration Release --output (Join-Path $root "artifacts\packages") "-p:Setup=$setup"
+if ($LASTEXITCODE) { exit $LASTEXITCODE }

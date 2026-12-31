@@ -37,6 +37,11 @@ jobs:
           name: installer
           path: artifacts/Soulmate-*-setup.exe
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nuget-package
+          path: artifacts/packages/*.nupkg
+          if-no-files-found: error
 
   # The tests of the windows run beside the build, because they are the slowest.
   windows:
@@ -99,3 +104,39 @@ jobs:
             --title "Soulmate ${tag#v}" \
             --generate-notes \
             ${previous:+--notes-start-tag "$previous"}
+
+  # Soulmate updates itself with this package. nuget.org has to trust this workflow, see the readme.
+  nuget:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [build, windows]
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      NUGET_USER: ${{ secrets.NUGET_USER }}
+    steps:
+      - name: Explain what is missing
+        if: env.NUGET_USER == ''
+        run: echo "::warning::The secret NUGET_USER is missing, so nothing was published to nuget.org."
+      - uses: actions/setup-dotnet@v4
+        if: env.NUGET_USER != ''
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v4
+        if: env.NUGET_USER != ''
+        with:
+          name: nuget-package
+          path: artifacts
+      - name: Authenticate with nuget.org
+        id: login
+        if: env.NUGET_USER != ''
+        uses: NuGet/login@v1.2.0
+        with:
+          user: ${{ env.NUGET_USER }}
+      - name: Publish to nuget.org
+        if: env.NUGET_USER != ''
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "artifacts/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate

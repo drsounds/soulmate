@@ -15,7 +15,7 @@ public enum IdeCommand
     ViewOutline, PrimarySideBar, SecondarySideBar, FlipSideBars, MoveTab, MoveTabRight, MoveTabLeft, SplitTabDown, MoveTabToWindow, ResetLayout,
     GoToFile = 120, GoToSymbol, GoToLine, GoToDefinition, FindReferences, GoBack, GoForward, NextProblem, PreviousProblem, ShowHover,
     RunWithoutDebugging = 150, RunTask, RunBuildTask, RunTestTask, TerminateTask, OpenTasks, OpenLaunch, OpenTerminal,
-    InstallVsix = 180, RestartExtensions, ShowRecommendations, OpenPlugins,
+    InstallVsix = 180, RestartExtensions, ShowRecommendations, OpenPlugins, ViewPlugins, CheckForUpdates,
     Documentation = 200, ReportIssue,
     StatusPosition = 220, StatusIndentation, StatusEncoding, StatusEol, StatusLanguage, StatusProblems
 }
@@ -133,6 +133,8 @@ public static class CommandTable
         new(IdeCommand.InstallVsix, "workbench.extensions.action.installVSIX", "Extensions", "Install from VSIX..."),
         new(IdeCommand.RestartExtensions, "workbench.action.restartExtensionHost", "Extensions", "Restart Extension Host"),
         new(IdeCommand.ShowRecommendations, "workbench.extensions.action.showRecommendedExtensions", "Extensions", "Show Recommended Extensions"),
+        new(IdeCommand.ViewPlugins, "soulmate.showPlugins", "View", "Plugins", null, "plugin"),
+        new(IdeCommand.CheckForUpdates, "update.checkForUpdate", "Help", "Check for Updates..."),
         new(IdeCommand.OpenPlugins, "soulmate.openPluginsFolder", "Extensions", "Open Plugins Folder"),
         new(IdeCommand.Documentation, "workbench.action.openDocumentationUrl", "Help", "Documentation"),
         new(IdeCommand.ReportIssue, "workbench.action.openIssueReporter", "Help", "Report Issue"),

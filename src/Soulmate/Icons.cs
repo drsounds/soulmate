@@ -70,6 +70,7 @@ public static class Icons
             case "information": Circle(g, Blue, 1.5f, 1.5f, 13, true); Line(g, Paper, 2, 8, 7, 8, 12); Fill(g, Paper, 7, 3.8f, 2, 2); break;
             case "output": Box(g, Paper, 1, 2, 14, 12); Lines(g, 3, 5, 9, 4, Blue); break;
             case "extensions": Box(g, Blue, 1.5f, 6.5f, 5.5f, 5.5f); Box(g, Green, 1.5f, 1, 5.5f, 5.5f); Box(g, Yellow, 7, 6.5f, 5.5f, 5.5f); Box(g, Orange, 9.5f, 0.8f, 5.5f, 5.5f); break;
+            case "plugin": Line(g, Outline, 1.8f, 5, 1, 5, 5); Line(g, Outline, 1.8f, 11, 1, 11, 5); Box(g, Blue, 2.5f, 4.5f, 11, 6); Line(g, Outline, 1.8f, 8, 10.5f, 8, 15); break;
             case "theme": Circle(g, Color.FromArgb(0xF3, 0xDC, 0xB4), 1, 2, 13, true); Circle(g, Red, 4, 4, 2.5f, true); Circle(g, Blue, 8.5f, 4, 2.5f, true); Circle(g, Green, 4, 9, 2.5f, true); Circle(g, Yellow, 8.5f, 9.5f, 2.5f, true); break;
             case "symbol": Polygon(g, Orange, 8, 1, 15, 8, 8, 15, 1, 8); Polygon(g, Yellow, 8, 3.5f, 12, 7.5f, 8, 8.5f, 4, 7.5f); break;
             case "definition": Page(g, 1, 3); Polygon(g, Blue, 7, 9, 11, 9, 11, 6, 15.5f, 10.5f, 11, 15, 11, 12, 7, 12); break;

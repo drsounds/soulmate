@@ -1,5 +1,7 @@
 using System.Text.Json.Nodes;
 using DrSounds.WFC;
+using NuGet.Packaging;
+using NuGet.Versioning;
 using Soulmate.Core;
 
 [assembly: CollectionBehavior(DisableTestParallelization = true)]
@@ -422,7 +424,7 @@ public class WindowTests
         using TestFolder folder = CreateSample();
         string plugins = Path.Combine(folder.Data, "Plugins");
         Directory.CreateDirectory(plugins);
-        File.Copy(Path.Combine(AppContext.BaseDirectory, "Soulmate.Statistics.dll"), Path.Combine(plugins, "Soulmate.Statistics.dll"));
+        File.Copy(Path.Combine(AppContext.BaseDirectory, StatisticsId + ".dll"), Path.Combine(plugins, StatisticsId + ".dll"));
         // A folder with a broken plugin does not stop the application.
         folder.Write("../data/Plugins/Broken/Broken.dll", "nothing");
         Harness.Run(folder.Path, async frame =>
@@ -445,6 +447,51 @@ public class WindowTests
             Assert.True(frame.App.Plugins.SetEnabled(plugin, true));
             Assert.Equal(DockPlace.Right, frame.PlaceOf(Assert.Single(frame.Panels, pane => pane.Text == "Statistics")));
         });
+    }
+
+    private const string StatisticsId = "DrSounds.Soulmate.App.DrSounds.Statistics";
+
+    private static void PackStatistics(string feed, string version)
+    {
+        PackageBuilder builder = new() { Id = StatisticsId, Version = new NuGetVersion(version), Title = "Statistics", Description = "Counts the lines, words, and characters of the active file." };
+        builder.Authors.Add("DrSounds");
+        builder.Files.Add(new PhysicalPackageFile { SourcePath = Path.Combine(AppContext.BaseDirectory, StatisticsId + ".dll"), TargetPath = $"lib/net10.0-windows7.0/{StatisticsId}.dll" });
+        Directory.CreateDirectory(feed);
+        using FileStream stream = File.Create(Path.Combine(feed, $"{StatisticsId}.{version}.nupkg"));
+        builder.Save(stream);
+    }
+
+    [Fact]
+    public void InstallsUpdatesAndRemovesAPluginFromNuGet()
+    {
+        using TestFolder folder = CreateSample();
+        string feed = Path.Combine(folder.Data, "feed");
+        PackStatistics(feed, "1.0.0");
+        folder.Write("../data/User/settings.json", $$"""{ "soulmate.nuget.source": {{JsonValue.Create(feed).ToJsonString()}} }""");
+        Harness.Run(folder.Path, async frame =>
+        {
+            Assert.False(frame.IsPanelVisible(frame.PluginList));
+            frame.ShowPanel(frame.PluginList);
+            frame.PluginList.Search("statistics");
+            await Harness.Until(() => frame.PluginList.Count == 1, "the plugin in the feed");
+            await frame.PluginList.InstallAsync(StatisticsId);
+            Assert.Equal("Statistics is installed.", frame.PluginList.Status);
+            Assert.Single(frame.Panels, pane => pane.Text == "Statistics");
+            (await Harness.Capture(frame, "plugins")).Dispose();
+
+            // The loaded version stays until the next start.
+            PackStatistics(feed, "1.1.0");
+            frame.PluginList.ShowUpdates();
+            await Harness.Until(() => frame.PluginList.Status == "1 update", "the update");
+            await frame.PluginList.InstallAsync(StatisticsId);
+            Assert.Contains("after the next start", frame.PluginList.Status);
+
+            await frame.PluginList.UninstallAsync(StatisticsId);
+            Assert.Equal("Statistics is uninstalled.", frame.PluginList.Status);
+            Assert.DoesNotContain(frame.Panels, pane => pane.Text == "Statistics");
+        });
+        // Only a new process can delete the files, because this one still uses them.
+        Assert.True(File.Exists(Path.Combine(folder.Data, "Plugins", ".pending", StatisticsId + ".remove")));
     }
 
     [Fact]

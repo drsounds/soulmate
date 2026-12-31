@@ -19,8 +19,20 @@ for ($i = 0; $i -lt 60 -and $app.MainWindowHandle -eq 0; $i++) { Start-Sleep -Mi
 Assert-True ($app.MainWindowTitle -like "*Soulmate*") "opens a window"
 Assert-True ((Invoke-Program $Setup "/S /D=$install") -eq 2) "does not install over a running Soulmate"
 Assert-True (Test-Path "$install\deno\deno.exe") "keeps the files then"
+# As Soulmate updates itself: the installer waits until it has closed, keeps the choices, and starts it again.
+Remove-Item $verb -Recurse
+$update = Start-Process $Setup "/S /UPDATE" -PassThru
+$null = $update.Handle
+Start-Sleep -Seconds 2
+Assert-True (-not $update.HasExited) "waits for the running Soulmate"
 $null = $app.CloseMainWindow()
 Assert-True ($app.WaitForExit(20000)) "closes"
+Assert-True ($update.WaitForExit(120000) -and $update.ExitCode -eq 0) "updates itself"
+Assert-True (-not (Test-Path $verb)) "does not add what the user left out"
+for ($i = 0; $i -lt 60 -and -not ($app = Get-Process Soulmate -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0); $i++) { Start-Sleep -Milliseconds 500 }
+Assert-True ($app.Path -eq "$install\Soulmate.exe") "starts again"
+$null = $app.CloseMainWindow()
+Assert-True ($app.WaitForExit(20000)) "closes again"
 Set-Content "$install\mine.txt" "a file of the user"
 $moved = Join-Path $Folder "Soulmate moved"
 Assert-True ((Invoke-Program $Setup "/S /D=$moved") -eq 0) "updates into another folder"
