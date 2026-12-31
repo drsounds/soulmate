@@ -61,7 +61,7 @@ jobs:
         run: dotnet test tests/Soulmate.UITests --configuration Release
       - name: Print screenshots (temporary)
         run: |
-          foreach ($name in 'docking', 'docking-window', 'docking-dragged', 'panels', 'empty', 'monokai', 'plugins') {
+          foreach ($name in 'docking', 'docking-window', 'docking-dragged', 'panels', 'empty', 'monokai') {
             "@@BEGIN $name"
             [Convert]::ToBase64String([IO.File]::ReadAllBytes("artifacts/screens/$name.png")) -split '(.{4000})' | Where-Object { $_ }
             "@@END"

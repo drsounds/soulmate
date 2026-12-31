@@ -22,7 +22,7 @@ the folder of `--user-data-dir`. A .dll file goes directly there, and a plugin w
 file, such as `MyPlugin\MyPlugin.dll`. It is there after the next start.
 
 Plugins are not isolated and can do everything that you can do. Only install those that you trust. Anybody can
-publish under any vendor name, so look at the owner, which the list shows after *by*.
+publish under any vendor name, so look at the owner, which the list shows after "by".
 
 ## Write a plugin
 

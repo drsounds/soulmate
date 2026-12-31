@@ -132,8 +132,8 @@ public sealed class PluginsPane : IdePane
     }
 
     // Everybody can use any name, so the owners tell who it is from. Other servers do not know them.
-    private static string Describe(FeedPackage package) => $"{package.Id} - by {(package.Owners.Count > 0 ? string.Join(", ", package.Owners) : package.Authors)}"
-        + (package.Downloads > 0 ? $" - {package.Downloads:N0} downloads" : "");
+    private static string Describe(FeedPackage package) => $"by {(package.Owners.Count > 0 ? string.Join(", ", package.Owners) : package.Authors)}"
+        + (package.Downloads > 0 ? $" - {package.Downloads:N0} downloads" : "") + $" - {package.Id}";
 
     private static bool IsExpected(Exception exception) => exception is NuGetProtocolException or HttpRequestException or IOException or InvalidDataException
         or InvalidOperationException or UnauthorizedAccessException or OperationCanceledException or ArgumentException or NuGet.Packaging.Core.PackagingException;
