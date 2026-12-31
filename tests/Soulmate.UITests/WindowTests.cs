@@ -64,6 +64,29 @@ public class WindowTests
     }
 
     [Fact]
+    public void SelectsTheUpdatedWfcVisualThemes()
+    {
+        using TestFolder folder = CreateSample();
+        Harness.Run(folder.Path, frame =>
+        {
+            ToolStripMenuItem view = frame.MainMenuStrip!.Items.OfType<ToolStripMenuItem>().Single(item => item.Text == "&View");
+            ToolStripMenuItem theme = view.DropDownItems.OfType<ToolStripMenuItem>().Single(item => item.Text == "&Theme");
+            foreach ((string name, Type managerType) in new[]
+            {
+                ("Visual Studio 2008", typeof(WFCVisualManagerVS2008)),
+                ("Visual Studio 2010", typeof(WFCVisualManagerVS2010)),
+                ("Visual Studio 2012", typeof(WFCVisualManagerVS2012))
+            })
+            {
+                ToolStripMenuItem item = theme.DropDownItems.OfType<ToolStripMenuItem>().Single(item => item.Text == name);
+                item.PerformClick();
+                Assert.IsType(managerType, WFCVisualManager.GetInstance());
+            }
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
     public void EditsAndSaves()
     {
         using TestFolder folder = CreateSample();
