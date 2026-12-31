@@ -58,7 +58,7 @@ public sealed class PluginsPane : IdePane
     public int Count => list.Items.Count;
     public string Status => status.Text;
 
-    private PackageService Service => Main.App.Services.GetFirst<PackageService>()!;
+    private PackageService Service => Main.Packages;
     // A new one each time, because NuGet remembers what a folder contains.
     private PackageFeed Feed => Main.CreatePackageFeed();
 

@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Nodes;
 using DrSounds.Soulmate.Internal.Packages.Feature.Plugins;
+using DrSounds.Soulmate.Internal.Packages.Service.Updates;
 using DrSounds.WFC;
 using Soulmate.Core;
 
@@ -138,6 +139,7 @@ public sealed partial class MainFrame : WFCFrame
         // The colors that the user has chosen in the Colors dialog were loaded just now, but a color theme wins.
         appliedTheme = null;
         ApplyAppearance();
+        Packages = App.Services.GetFirst<PackageService>()!;
         PluginsLoaded();
         _ = PluginList.RefreshAsync();
     }

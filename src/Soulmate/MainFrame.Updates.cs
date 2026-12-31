@@ -7,14 +7,15 @@ public sealed partial class MainFrame
 {
     private bool checking;
 
-    private PackageService Packages => App.Services.GetFirst<PackageService>()!;
+    /// <summary>The plugins from NuGet. The application forgets its services when the window closes, while a request may still run.</summary>
+    public PackageService Packages { get; private set; } = null!;
 
     public PackageFeed CreatePackageFeed() => new(Ide.Settings.GetString("soulmate.nuget.source") is { Length: > 0 } source ? source : PackageFeed.NuGetOrg);
 
     /// <summary>Looks for updates when Soulmate starts, unless update.mode turns it off. Nothing is shown if there is no network.</summary>
     private async Task CheckForUpdatesAtStartAsync()
     {
-        if (Ide.Settings.GetString("update.mode") is "none" or "manual" || !PackageService.IsInstalled && Packages.Store.Installed.Count == 0)
+        if (IsDisposed || Ide.Settings.GetString("update.mode") is "none" or "manual" || !PackageService.IsInstalled && Packages.Store.Installed.Count == 0)
             return;
         try
         {
