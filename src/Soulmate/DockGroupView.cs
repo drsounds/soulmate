@@ -99,7 +99,7 @@ internal sealed class DockGroupView : Control
             // Without space, only the tab in front has a close button.
             compact = true;
             for (int i = 0; i < items.Length; i++)
-                widths[i] -= items[i] == Group.Active ? 0 : LogicalToDeviceUnits(16);
+                widths[i] -= items[i] == Group.Active ? 0 : LogicalToDeviceUnits(22);
         }
         if (widths.Sum() > space)
         {
