@@ -26,6 +26,8 @@ Blocks for a language, such as `"[python]": { ... }`, work too. The `when` condi
 | `soulmate.extensionHost.permissions` * | The [permissions of Deno](https://docs.deno.com/runtime/fundamentals/security/) for extensions. |
 | `soulmate.languageServers` * | More language servers, see below. |
 | `soulmate.registry` * | The address of the extension registry. |
+| `soulmate.nuget.source` * | The NuGet server, or a folder with packages, for plugins and updates of Soulmate. |
+| `update.mode` * | `none` or `manual` turns off the search for updates when Soulmate starts. |
 | `soulmate.deno.path` * | Another Deno. |
 | `soulmate.vscodium.path` * | Another folder with the built-in extensions. |
 

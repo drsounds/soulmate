@@ -85,7 +85,7 @@ public sealed partial class MainFrame
         Fill(moveTab, [(IdeCommand.MoveTab, "&Choose Tab and Place..."), null, (IdeCommand.MoveTabRight, "Into &Next Group"), (IdeCommand.MoveTabLeft, "Into &Previous Group"),
             (IdeCommand.SplitTabDown, "Into Group &Below"), (IdeCommand.MoveTabToWindow, "Into New &Window"), null, (IdeCommand.ResetLayout, "&Reset Layout")]);
         Menu("&View", (IdeCommand.CommandPalette, "&Command Palette..."), null, (IdeCommand.ViewExplorer, "&Explorer"), (IdeCommand.ViewSearch, "&Search"),
-            (IdeCommand.ViewExtensions, "E&xtensions"), (IdeCommand.ViewProblems, "&Problems"), (IdeCommand.ViewOutput, "&Output"), (IdeCommand.ViewOutline, "Outli&ne"), null,
+            (IdeCommand.ViewExtensions, "E&xtensions"), (IdeCommand.ViewPlugins, "Plu&gins"), (IdeCommand.ViewProblems, "&Problems"), (IdeCommand.ViewOutput, "&Output"), (IdeCommand.ViewOutline, "Outli&ne"), null,
             (IdeCommand.PrimarySideBar, "Primary Side B&ar"), (IdeCommand.SecondarySideBar, "Secondar&y Side Bar"), (IdeCommand.FlipSideBars, "Fl&ip Left and Right Side Bars"), moveTab, null,
             (WFCCommand.ViewToolBars, "Too&lbars"), (WFCCommand.ViewStatusBar, "Status &Bar"), theme, null,
             (IdeCommand.WordWrap, "&Word Wrap"), (IdeCommand.Whitespace, "&Render Whitespace"), zoom, folding);
@@ -100,10 +100,10 @@ public sealed partial class MainFrame
             (IdeCommand.OpenTerminal, "Open E&xternal Terminal"));
 
         Menu("&Tools", (IdeCommand.ViewExtensions, "&Extensions"), (IdeCommand.InstallVsix, "&Install from VSIX..."), (IdeCommand.ShowRecommendations, "Show &Recommended Extensions"),
-            (IdeCommand.RestartExtensions, "Restart Extension &Host"), (IdeCommand.OpenPlugins, "Open &Plugins Folder"), null, (IdeCommand.CustomizeToolbars, "&Customize Toolbars..."), null,
+            (IdeCommand.RestartExtensions, "Restart Extension &Host"), null, (IdeCommand.ViewPlugins, "&Plugins"), (IdeCommand.OpenPlugins, "Open Plugins &Folder"), null, (IdeCommand.CustomizeToolbars, "&Customize Toolbars..."), null,
             (IdeCommand.OpenSettings, "User &Settings"), (IdeCommand.OpenWorkspaceSettings, "&Workspace Settings"), (IdeCommand.OpenKeybindings, "&Keyboard Shortcuts"), (IdeCommand.OpenSnippets, "S&nippets"));
 
-        Menu("&Help", (IdeCommand.Documentation, "&Documentation"), (IdeCommand.ReportIssue, "&Report Issue"), null, (WFCCommand.AppAbout, "&About Soulmate"));
+        Menu("&Help", (IdeCommand.Documentation, "&Documentation"), (IdeCommand.ReportIssue, "&Report Issue"), (IdeCommand.CheckForUpdates, "&Check for Updates..."), null, (WFCCommand.AppAbout, "&About Soulmate"));
         Controls.Add(menu);
         MainMenuStrip = menu;
         UpdateMenuKeys();

@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Nodes;
+using DrSounds.Soulmate.Internal.Packages.Feature.Plugins;
 using DrSounds.WFC;
 using Soulmate.Core;
 
@@ -72,6 +73,7 @@ public sealed partial class MainFrame : WFCFrame
         Explorer = new ExplorerPane(this);
         Search = new SearchPane(this);
         ExtensionList = new ExtensionsPane(this);
+        PluginList = new PluginsPane(this);
         ProblemList = new ProblemsPane(this);
         OutputText = new OutputPane(this);
         Outline = new OutlinePane(this);
@@ -111,6 +113,7 @@ public sealed partial class MainFrame : WFCFrame
     public ProblemsPane ProblemList { get; }
     public OutputPane OutputText { get; }
     public ExtensionsPane ExtensionList { get; }
+    public PluginsPane PluginList { get; }
     public OutlinePane Outline { get; }
     /// <summary>All tabs of files and panels, and where they are.</summary>
     public DockWorkspace Docks { get; }
@@ -136,6 +139,7 @@ public sealed partial class MainFrame : WFCFrame
         appliedTheme = null;
         ApplyAppearance();
         PluginsLoaded();
+        _ = PluginList.RefreshAsync();
     }
 
     protected override void OnShown(EventArgs e)
@@ -143,7 +147,11 @@ public sealed partial class MainFrame : WFCFrame
         base.OnShown(e);
         // Windows with tabs can only open now.
         Docks.Update();
-        Run(StartAsync);
+        Run(async () =>
+        {
+            await StartAsync();
+            await CheckForUpdatesAtStartAsync();
+        });
     }
 
     /// <summary>Ends when the workspace and the files of the last time or of the command line are open.</summary>

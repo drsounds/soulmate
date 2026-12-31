@@ -102,7 +102,7 @@ public sealed partial class MainFrame
         foreach ((IdeCommand command, WFCDockablePane pane) in new (IdeCommand, WFCDockablePane)[]
         {
             (IdeCommand.ViewExplorer, Explorer), (IdeCommand.ViewSearch, Search), (IdeCommand.ViewProblems, ProblemList), (IdeCommand.ViewOutput, OutputText), (IdeCommand.ViewExtensions, ExtensionList),
-            (IdeCommand.ViewOutline, Outline)
+            (IdeCommand.ViewOutline, Outline), (IdeCommand.ViewPlugins, PluginList)
         })
             // A pane behind another tab comes to the front, and one with the focus goes away.
             On(command, () => TogglePanel(pane), null, () => IsPanelVisible(pane));
@@ -182,6 +182,7 @@ public sealed partial class MainFrame
             ShowPanel(ExtensionList);
             ExtensionList.Search("@recommended");
         });
+        OnAsync(IdeCommand.CheckForUpdates, () => CheckForUpdatesAsync(true));
         On(IdeCommand.OpenPlugins, () =>
         {
             Directory.CreateDirectory(Ide.Paths.Plugins);
@@ -881,7 +882,7 @@ public sealed partial class MainFrame
         {
             Caption = "About Soulmate", Heading = $"Soulmate {typeof(MainFrame).Assembly.GetName().Version?.ToString(3)}", Icon = new TaskDialogIcon(Icons.Get("soulmate", LogicalToDeviceUnits(32))),
             Text = "An editor for Windows that works with the workspaces, themes, and extensions of VS Code, in the look of Office 2003.\n\n"
-                + "Made with DrSounds.WFC, Scintilla, TextMateSharp, Deno, and the open source parts of VSCodium. Extensions come from Open VSX.\n\nLGPL 2.1. The licenses of the other parts are in THIRD-PARTY-NOTICES.md."
+                + "Made with DrSounds.WFC, Scintilla, TextMateSharp, NuGet, Deno, and the open source parts of VSCodium. Extensions come from Open VSX, and plugins from NuGet.\n\nLGPL 2.1. The licenses of the other parts are in THIRD-PARTY-NOTICES.md."
         };
         TaskDialog.ShowDialog(this, page);
     }

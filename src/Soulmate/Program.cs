@@ -1,4 +1,5 @@
 using System.Text;
+using DrSounds.Soulmate.Internal.Packages.Service.Updates;
 using DrSounds.WFC;
 using Soulmate.Core;
 
@@ -54,8 +55,15 @@ public sealed class SoulmateApp : WFCApp
         ProfileDirectory = Path.Combine(paths.UserData, "Layout");
     }
 
+    /// <summary>The installer of a new version, which runs when the window has closed.</summary>
+    internal string? PendingSetup { get; set; }
+
     public override bool InitInstance()
     {
+        PackageService packages = new(paths);
+        Services.Register(packages);
+        // Before the files of the plugins are in use.
+        packages.ApplyPending();
         Plugins.Directories.Add(Path.Combine(AppContext.BaseDirectory, "Plugins"));
         Plugins.Directories.Add(paths.Plugins);
         Plugins.LoadPlugins();
@@ -84,6 +92,10 @@ internal static class Program
         ApplicationConfiguration.Initialize();
         // The model posts to the thread of the user interface, which has no context before the first window.
         SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
-        new SoulmateApp(CommandLine.Parse(arguments)).Run();
+        SoulmateApp app = new(CommandLine.Parse(arguments));
+        app.Run();
+        // It waits until this process has ended, and starts Soulmate again.
+        if (app.PendingSetup is { } setup)
+            System.Diagnostics.Process.Start(setup, "/S /UPDATE");
     }
 }

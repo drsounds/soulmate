@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The package that Soulmate updates itself with. It only contains the installer. build/publish.ps1 gives its path as Setup. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <PackageId>DrSounds.Soulmate.Internal.App</PackageId>
+    <Title>Soulmate</Title>
+    <Authors>drsounds</Authors>
+    <Description>The installer of Soulmate, an editor for Windows. Soulmate updates itself with it, so it is not for use in projects.</Description>
+    <PackageLicenseExpression>LGPL-2.1-only</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageProjectUrl>https://github.com/drsounds/soulmate</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/drsounds/soulmate</RepositoryUrl>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <!-- Installers are not in a folder for a framework, and there is no library. -->
+    <NoWarn>$(NoWarn);NU5100;NU5128</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="README.md;..\..\THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="\" />
+    <None Include="$(Setup)" Pack="true" PackagePath="tools" />
+  </ItemGroup>
+  <Target Name="CheckSetup" BeforeTargets="GenerateNuspec">
+    <Error Condition="!Exists('$(Setup)')" Text="Give the path of the installer with -p:Setup." />
+  </Target>
+</Project>

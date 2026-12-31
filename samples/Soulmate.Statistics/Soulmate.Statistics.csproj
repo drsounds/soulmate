@@ -2,12 +2,18 @@
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
-    <IsPackable>false</IsPackable>
+    <!-- The name of the package on NuGet, of the .dll file, and of the namespace: DrSounds.Soulmate.App.<VendorId>.<AppId> -->
+    <AssemblyName>DrSounds.Soulmate.App.DrSounds.Statistics</AssemblyName>
+    <RootNamespace>$(AssemblyName)</RootNamespace>
+    <PackageId>$(AssemblyName)</PackageId>
+    <Title>Statistics</Title>
+    <Authors>DrSounds</Authors>
+    <Description>Counts the lines, words, and characters of the active file.</Description>
   </PropertyGroup>
   <ItemGroup>
     <!-- Soulmate is already there when it loads the plugin, so nothing is copied next to it. -->
     <PackageReference Include="DrSounds.WFC" Version="0.3.3" ExcludeAssets="runtime" />
-    <ProjectReference Include="..\..\src\Soulmate\Soulmate.csproj" Private="false" ExcludeAssets="runtime" />
-    <ProjectReference Include="..\..\src\Soulmate.Core\Soulmate.Core.csproj" Private="false" ExcludeAssets="runtime" />
+    <ProjectReference Include="..\..\src\Soulmate\Soulmate.csproj" Private="false" ExcludeAssets="runtime" PrivateAssets="all" />
+    <ProjectReference Include="..\..\src\Soulmate.Core\Soulmate.Core.csproj" Private="false" ExcludeAssets="runtime" PrivateAssets="all" />
   </ItemGroup>
 </Project>

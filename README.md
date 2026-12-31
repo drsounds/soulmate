@@ -35,7 +35,8 @@ and blue theme of Office 2003. It is a native Windows Forms application for .NET
 - **Search.** Finds text in all files, with regular expressions, and leaves out what `.gitignore` names.
 - **Extensions.** Runs a [part of the extensions](docs/extensions.md) for VS Code in Deno, and installs them from
   [Open VSX](https://open-vsx.org).
-- **Plugins.** [Plugins for .NET](docs/plugins.md) add panels, commands, and toolbars to the window.
+- **Plugins.** [Plugins for .NET](docs/plugins.md) from [NuGet](https://www.nuget.org) add panels, commands, and toolbars to the window.
+- **Updates.** Finds new versions of itself and of the plugins on NuGet, and installs them.
 
 ### What it does not do yet
 
@@ -62,6 +63,9 @@ Download `Soulmate-<version>-setup.exe` from the [releases](https://github.com/d
 for the current user, without administrator rights, and brings everything that Soulmate needs. 64-bit Windows 10 or later is required.
 The installer is not signed, so Windows may ask whether to run it. `/S` installs without questions, and `/D=C:\folder` as the last
 argument sets the folder. Uninstalling keeps the settings and extensions.
+
+When a new version is there, Soulmate offers to install it and to start again. *Help > Check for Updates* looks for one at any time, and
+`"update.mode": "none"` turns the search at the start off.
 
 ### Command line
 
@@ -134,8 +138,8 @@ The primary side bar has the Explorer, Search, and Extensions, and the secondary
 
 ## Plugins
 
-*Tools > Open Plugins Folder* shows where plugins go, and *Tools > Preferences* turns them on and off. They are .dll files that run with
-your rights, so only use those that you trust. [Plugins](docs/plugins.md) explains how to write one.
+*Tools > Plugins* finds plugins on NuGet, and installs, updates, and removes them. *Tools > Preferences* turns them on and off. They run
+with your rights, so only use those that you trust. [Plugins](docs/plugins.md) explains how to write and publish one.
 
 ## Build
 
@@ -150,7 +154,7 @@ dotnet run --project src/Soulmate
 ```
 
 `dotnet test Soulmate.slnx` runs the tests. Those of the windows open Soulmate almost transparently behind the other windows, and
-save screenshots to `artifacts/screens`. `./build/publish.ps1` makes the installer.
+save screenshots to `artifacts/screens`. `./build/publish.ps1` makes the installer and the package for NuGet.
 
 | Folder | Contents |
 | --- | --- |
@@ -164,6 +168,9 @@ save screenshots to `artifacts/screens`. `./build/publish.ps1` makes the install
 ### Releases
 
 A push to `main` makes a GitHub release with the installer if the version in `Directory.Build.props` does not have one yet.
+It also publishes the installer as `DrSounds.Soulmate.Internal.App` on nuget.org, where Soulmate looks for updates. That needs a
+[trusted publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing) policy there for this repository, the workflow
+`ci.yml`, and the environment `production`, and the secret `NUGET_USER` with the name of the account, which has to be `drsounds`.
 
 ## Contributing
 

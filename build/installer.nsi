@@ -8,6 +8,8 @@ ManifestDPIAware true
 !include MUI2.nsh
 !include x64.nsh
 !include WinVer.nsh
+!include FileFunc.nsh
+!include Sections.nsh
 
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Soulmate"
 
@@ -37,14 +39,25 @@ VIAddVersionKey "LegalCopyright" "LGPL 2.1"
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
 
+; Whether Soulmate updates itself with /S /UPDATE: it is about to close, and wants to be started again.
+Var Updating
+Var Tries
+
 ; A running program cannot be opened for writing.
 !macro CheckRunning un
 Function ${un}CheckRunning
+  StrCpy $Tries 0
   again:
     IfFileExists "$INSTDIR\Soulmate.exe" 0 done
     ClearErrors
     FileOpen $0 "$INSTDIR\Soulmate.exe" a
     IfErrors 0 closed
+    ${If} $Updating == 1
+    ${AndIf} $Tries < 60
+      IntOp $Tries $Tries + 1
+      Sleep 500
+      Goto again
+    ${EndIf}
     MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Soulmate is running. Save your work, close it, and try again." /SD IDCANCEL IDRETRY again
     SetErrorLevel 2
     Quit
@@ -55,15 +68,6 @@ FunctionEnd
 !macroend
 !insertmacro CheckRunning ""
 !insertmacro CheckRunning "un."
-
-Function .onInit
-  ${IfNot} ${RunningX64}
-  ${OrIfNot} ${AtLeastWin10}
-    MessageBox MB_OK|MB_ICONSTOP "Soulmate needs 64-bit Windows 10 or later." /SD IDOK
-    SetErrorLevel 2
-    Quit
-  ${EndIf}
-FunctionEnd
 
 Section "Soulmate" Main
   SectionIn RO
@@ -113,6 +117,36 @@ SectionEnd
 Section /o "Desktop shortcut" Desktop
   CreateShortcut "$DESKTOP\Soulmate.lnk" "$INSTDIR\Soulmate.exe"
 SectionEnd
+
+Section "-Start"
+  ${If} $Updating == 1
+    Exec '"$INSTDIR\Soulmate.exe"'
+  ${EndIf}
+SectionEnd
+
+; After the sections, whose numbers it needs.
+Function .onInit
+  ${IfNot} ${RunningX64}
+  ${OrIfNot} ${AtLeastWin10}
+    MessageBox MB_OK|MB_ICONSTOP "Soulmate needs 64-bit Windows 10 or later." /SD IDOK
+    SetErrorLevel 2
+    Quit
+  ${EndIf}
+  ${GetParameters} $R0
+  ClearErrors
+  ${GetOptions} $R0 "/UPDATE" $R1
+  ${IfNot} ${Errors}
+    StrCpy $Updating 1
+    ; An update keeps what the user has chosen.
+    ${If} ${FileExists} "$DESKTOP\Soulmate.lnk"
+      !insertmacro SelectSection ${Desktop}
+    ${EndIf}
+    ReadRegStr $R1 HKCU "Software\Classes\Directory\shell\Soulmate" ""
+    ${If} $R1 == ""
+      !insertmacro UnselectSection ${Explorer}
+    ${EndIf}
+  ${EndIf}
+FunctionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
   !insertmacro MUI_DESCRIPTION_TEXT ${Main} "The editor, with everything that it needs."

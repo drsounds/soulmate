@@ -53,6 +53,11 @@ public sealed partial class MainFrame
         AddPanel(Explorer, () => SideOf(SideBar.Primary));
         AddPanel(Search, () => SideOf(SideBar.Primary));
         AddPanel(ExtensionList, () => SideOf(SideBar.Primary));
+        // Few people need it all the time, so it has no tab until it is opened.
+        bool isNew = Docks.Layout.Find(PluginList.Name) is null;
+        AddPanel(PluginList, () => SideOf(SideBar.Primary));
+        if (isNew)
+            Docks.Layout.Close(TabOf(PluginList));
         AddPanel(Outline, () => SideOf(SideBar.Secondary));
         AddPanel(ProblemList, () => DockPlace.Bottom);
         AddPanel(OutputText, () => DockPlace.Bottom);
@@ -92,6 +97,7 @@ public sealed partial class MainFrame
     private void PluginsLoaded()
     {
         (string Name, Exception Error)[] failures = [.. App.Plugins.LoadErrors.Select(error => (error.FilePath, error.Exception)),
+            .. Packages.StartErrors,
             .. App.Plugins.All.Where(plugin => plugin.Error is not null).Select(plugin => (plugin.Title, plugin.Error!))];
         foreach ((string name, Exception error) in failures)
             Ide.Write("Plugins", $"{name} could not be loaded: {error}");
@@ -234,7 +240,11 @@ public sealed partial class MainFrame
         foreach (DockItem item in old.Items.Where(item => DockTab.Of(item)?.Control is EditorView))
             layout.Add(item.Name, item.Content!, DockPlace.Main);
         foreach ((WFCDockablePane pane, Func<DockPlace> usual) in panels)
-            layout.Add(pane.Name, Docks.Find(pane)!.Content!, usual());
+        {
+            DockItem item = layout.Add(pane.Name, Docks.Find(pane)!.Content!, usual());
+            if (pane == PluginList)
+                layout.Close(item);
+        }
         Docks.Replace(layout);
         if (ActiveTextDocument is { } document)
             Show(document);

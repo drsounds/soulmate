@@ -5,15 +5,24 @@ Plugins are .NET libraries that extend the window of Soulmate with panels, comma
 
 ## Install a plugin
 
-1. Choose *Tools > Open Plugins Folder*. It is `%APPDATA%\Soulmate\Plugins`, or `Plugins` in the folder of `--user-data-dir`.
-2. Copy the .dll file there. A plugin with several files goes into a folder with the name of its .dll file, such as
-   `MyPlugin\MyPlugin.dll`.
-3. Start Soulmate again.
+*Tools > Plugins* finds plugins on [NuGet](https://www.nuget.org/packages?q=DrSounds.Soulmate.App). *Available* lists them all, and
+*Install* downloads the chosen one with everything that it needs, and starts it.
+
+- When Soulmate starts, it looks for newer versions. *Updates* lists them. Windows does not let go of the files of a running plugin, so
+  an update is used after the next start.
+- *Uninstall* stops a plugin at once, and deletes its files at the next start.
+- `soulmate.nuget.source` is the address of another NuGet server, or a folder with .nupkg files. `update.mode` turns the search for
+  updates off. Both only count in the settings of the user.
 
 *Tools > Preferences* turns plugins on and off. If one could not be loaded, the *Plugins* channel of the Output pane says why, and
 the others still work.
 
-Plugins are not isolated and can do everything that you can do. Only install those that you trust.
+A plugin that is not on NuGet can be copied by hand. *Tools > Open Plugins Folder* shows `%APPDATA%\Soulmate\Plugins`, or `Plugins` in
+the folder of `--user-data-dir`. A .dll file goes directly there, and a plugin with several files into a folder with the name of its .dll
+file, such as `MyPlugin\MyPlugin.dll`. It is there after the next start.
+
+Plugins are not isolated and can do everything that you can do. Only install those that you trust. Anybody can
+publish under any vendor name, so look at the owner, which the list shows after *by*.
 
 ## Write a plugin
 
@@ -21,18 +30,24 @@ Plugins are not isolated and can do everything that you can do. Only install tho
 counts the words of the active file. It has three parts:
 
 ```csharp
-public sealed class StatisticsPlugin : WFCPlugin
+namespace DrSounds.Soulmate.App.DrSounds.Statistics
 {
-    public override string Id => "soulmate.samples.statistics";
-    protected override void OnActivate(WFCAspectContext context) => context.Register(new StatisticsFeature());
+    public sealed class StatisticsPlugin : WFCPlugin
+    {
+        public override string Id => "DrSounds.Soulmate.App.DrSounds.Statistics";
+        protected override void OnActivate(WFCAspectContext context) => context.Register(new StatisticsFeature());
+    }
 }
 
-public sealed class StatisticsFeature() : PanelFeature("Statistics", SideBar.Secondary)
+namespace DrSounds.Soulmate.App.DrSounds.Statistics.Feature.Panel
 {
-    protected override WFCDockablePane CreatePanel(MainFrame main) => new StatisticsPane(main);
-}
+    public sealed class StatisticsFeature() : PanelFeature("Statistics", SideBar.Secondary)
+    {
+        protected override WFCDockablePane CreatePanel(MainFrame main) => new StatisticsPane(main);
+    }
 
-public sealed class StatisticsPane : IdePane { /* The controls */ }
+    public sealed class StatisticsPane : IdePane { /* The controls */ }
+}
 ```
 
 - `WFCPlugin` is what Soulmate looks for. The class has to be public, with a constructor without parameters.
@@ -45,12 +60,32 @@ public sealed class StatisticsPane : IdePane { /* The controls */ }
 
 A plugin can also register any `WFCFeature` of [WFC](https://github.com/drsounds/wfc), for example to add a toolbar.
 
-Build the example, and copy it to the folder of the plugins:
+### Names
+
+The package on NuGet, its main .dll file, and its namespace have the same name. Soulmate only finds and installs packages that follow
+it:
+
+| What | Name |
+| --- | --- |
+| A plugin | `DrSounds.Soulmate.App.<VendorId>.<AppId>` |
+| A `WFCFeature` | `<plugin>.Feature.<FeatureId>` |
+| A `WFCService` | `<plugin>[.Feature.<FeatureId>].Service.<ServiceId>` |
+| A `WFCConcept` | `<plugin>[.Feature.<FeatureId>].Concept.<ConceptId>` |
+| Another `WFCAspect` | `<plugin>[.Feature.<FeatureId>].Aspect.<AspectId>` |
+| A part of Soulmate itself | `DrSounds.Soulmate.Internal.*`, with the same endings |
+
+The two identifiers consist of letters, digits, and `_`, and do not begin with a digit.
+
+### Try and publish it
+
+Pack the example, and set `soulmate.nuget.source` to the folder to install it from there:
 
 ```powershell
-dotnet build samples/Soulmate.Statistics
-New-Item -ItemType Directory -Force "$env:APPDATA\Soulmate\Plugins"
-Copy-Item samples/Soulmate.Statistics/bin/Debug/net10.0-windows/Soulmate.Statistics.dll "$env:APPDATA\Soulmate\Plugins"
+dotnet pack samples/Soulmate.Statistics --output packages
 ```
+
+To publish your own plugin, push its package to nuget.org with `dotnet nuget push`. The `lib` folder has to contain a .dll file with the
+name of the package, for .NET 10 or earlier. Soulmate also installs the packages that it depends on, except for `DrSounds.WFC`, which is
+already there. If the plugin needs a newer one, the user is asked to update Soulmate first.
 
 The interface for plugins can still change between versions of Soulmate.

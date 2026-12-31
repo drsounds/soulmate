@@ -18,6 +18,7 @@ public sealed class SettingsService(string userFile)
     private static readonly HashSet<string> UserOnly = new(StringComparer.Ordinal)
     {
         "soulmate.languageServers", "soulmate.extensionHost.permissions", "soulmate.deno.path", "soulmate.registry",
+        "soulmate.nuget.source", "update.mode",
         "soulmate.vscodium.path"
     };
 
@@ -55,7 +56,9 @@ public sealed class SettingsService(string userFile)
             "soulmate.officeTheme": "Office 2003 Blue",
             "soulmate.themedFrame": true,
             "soulmate.tintToolbars": true,
+            "update.mode": "default",
             "soulmate.registry": "https://open-vsx.org",
+            "soulmate.nuget.source": "https://api.nuget.org/v3/index.json",
             "soulmate.useVSCodiumExtensions": true,
             "soulmate.extensionHost.enabled": true,
             "soulmate.extensionHost.permissions": ["--allow-all"],
