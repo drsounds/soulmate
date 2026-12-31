@@ -18,8 +18,10 @@ internal static class Harness
     [DllImport("user32.dll")]
     private static extern nint SendMessage(nint window, int message, nint wide, nint @long);
 
+    private delegate bool EnumWindowsCallback(nint window, nint parameter);
+
     [DllImport("user32.dll")]
-    private static extern bool EnumThreadWindows(uint threadId, Func<nint, nint, bool> callback, nint parameter);
+    private static extern bool EnumThreadWindows(uint threadId, EnumWindowsCallback callback, nint parameter);
 
     [DllImport("kernel32.dll")]
     private static extern uint GetCurrentThreadId();
