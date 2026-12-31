@@ -15,6 +15,23 @@ internal static class Harness
     [DllImport("user32.dll")]
     private static extern bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
 
+    [DllImport("user32.dll")]
+    private static extern nint SendMessage(nint window, int message, nint wide, nint @long);
+
+    /// <summary>Drags the first tab of a group to a point of the screen, with the messages that the mouse would send.</summary>
+    public static async Task DragFirstTab(Control group, Point target)
+    {
+        const int move = 0x200, down = 0x201, up = 0x202;
+        nint window = group.Handle;
+        Point start = new(12, 14), end = group.PointToClient(target);
+        void Send(int message, Point point, int button) => SendMessage(window, message, button, (nint)(point.Y << 16 | point.X & 0xFFFF));
+        Send(down, start, 1);
+        Send(move, new Point(start.X + 20, start.Y), 1);
+        Send(move, end, 1);
+        Send(up, end, 0);
+        await Task.Delay(50);
+    }
+
     public static string Root { get; } = Path.GetFullPath(Path.Combine(Source(), "..", ".."));
     private static string Source([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;
 

@@ -15,7 +15,13 @@ public sealed partial class MainFrame
     {
         void On(Enum command, Action action, Func<bool>? enabled = null, Func<bool>? isChecked = null)
         {
-            CommandMap.OnCommand(command, action);
+            CommandMap.OnCommand(command, () =>
+            {
+                // A panel can be in front of the editor that the command is for.
+                if (enabled == HasEditor)
+                    RevealEditor();
+                action();
+            });
             CommandMap.OnUpdateCommandUI(command, state =>
             {
                 state.Enable(enabled?.Invoke() ?? true);
@@ -25,6 +31,7 @@ public sealed partial class MainFrame
         }
         void OnAsync(Enum command, Func<Task> action, Func<bool>? enabled = null) => On(command, () => Run(action), enabled);
         bool HasEditor() => ActiveEditor is not null;
+        bool HasTab() => ActiveTab is not null;
         bool HasFolder() => Ide.Workspace.Folders.Count > 0;
 
         On(WFCCommand.FileNew, () => NewFile());
@@ -43,7 +50,7 @@ public sealed partial class MainFrame
         OnAsync(WFCCommand.FileSave, () => SaveAsync(ActiveTextDocument!), HasEditor);
         On(WFCCommand.FileSaveAs, () => SaveAs(ActiveTextDocument!), HasEditor);
         OnAsync(IdeCommand.SaveAll, SaveAllAsync, () => Ide.Documents.Any(document => document.IsModified));
-        On(WFCCommand.FileClose, () => CloseEditor(ActiveTextDocument!), HasEditor);
+        On(WFCCommand.FileClose, CloseActiveTab, () => ActivePanelTab is not null || HasEditor());
         On(IdeCommand.ClearRecent, () =>
         {
             recent.Clear();
@@ -64,7 +71,7 @@ public sealed partial class MainFrame
 
         On(IdeCommand.SelectAll, () =>
         {
-            if (FindFocus(this) is TextBoxBase box)
+            if (FindFocus() is TextBoxBase box)
                 box.SelectAll();
             else
                 ActiveEditor?.Editor.SelectAll();
@@ -98,11 +105,16 @@ public sealed partial class MainFrame
             (IdeCommand.ViewOutline, Outline)
         })
             // A pane behind another tab comes to the front, and one with the focus goes away.
-            On(command, () => TogglePanel(pane), null, () => pane.IsPaneVisible);
+            On(command, () => TogglePanel(pane), null, () => IsPanelVisible(pane));
         On(IdeCommand.PrimarySideBar, () => ToggleSideBar(SideBar.Primary), null, () => IsSideBarVisible(SideBar.Primary));
         On(IdeCommand.SecondarySideBar, () => ToggleSideBar(SideBar.Secondary), null, () => IsSideBarVisible(SideBar.Secondary));
         On(IdeCommand.FlipSideBars, FlipSideBars);
-        OnAsync(IdeCommand.MovePanel, ChoosePanelToMoveAsync);
+        OnAsync(IdeCommand.MoveTab, ChooseTabToMoveAsync);
+        On(IdeCommand.MoveTabRight, () => MoveTabToGroup(1), HasTab);
+        On(IdeCommand.MoveTabLeft, () => MoveTabToGroup(-1), HasTab);
+        On(IdeCommand.SplitTabDown, () => SplitTab(ActiveTab!, DockZone.Bottom), HasTab);
+        On(IdeCommand.MoveTabToWindow, () => MoveTabToWindow(ActiveTab!), HasTab);
+        On(IdeCommand.ResetLayout, ResetLayout);
         On(IdeCommand.WordWrap, () => ActiveEditor!.WordWrap = !ActiveEditor.WordWrap, HasEditor, () => ActiveEditor?.WordWrap == true);
         On(IdeCommand.Whitespace, () => ActiveEditor!.Editor.ViewWhitespace = ActiveEditor.Editor.ViewWhitespace == ScintillaNET.WhitespaceMode.Invisible
             ? ScintillaNET.WhitespaceMode.VisibleAlways : ScintillaNET.WhitespaceMode.Invisible, HasEditor, () => ActiveEditor is { } view && view.Editor.ViewWhitespace != ScintillaNET.WhitespaceMode.Invisible);
@@ -110,8 +122,8 @@ public sealed partial class MainFrame
         On(IdeCommand.TintToolbars, () => SetUserSetting("soulmate.tintToolbars", !Ide.Settings.GetBool("soulmate.tintToolbars")), null, () => Ide.Settings.GetBool("soulmate.tintToolbars"));
         On(IdeCommand.ThemedFrame, () => SetUserSetting("soulmate.themedFrame", !Ide.Settings.GetBool("soulmate.themedFrame")), null, () => Ide.Settings.GetBool("soulmate.themedFrame"));
         OnAsync(IdeCommand.ChangeLanguage, ChooseLanguageAsync, HasEditor);
-        On(IdeCommand.NextEditor, () => tabs.SelectedIndex = (tabs.SelectedIndex + 1) % tabs.TabCount, HasEditor);
-        On(IdeCommand.PreviousEditor, () => tabs.SelectedIndex = (tabs.SelectedIndex + tabs.TabCount - 1) % tabs.TabCount, HasEditor);
+        On(IdeCommand.NextEditor, () => SelectNextTab(1), HasTab);
+        On(IdeCommand.PreviousEditor, () => SelectNextTab(-1), HasTab);
 
         OnAsync(IdeCommand.GoToDefinition, () => GoToLocationsAsync(LanguageFeatures.Definition), HasEditor);
         OnAsync(IdeCommand.FindReferences, () => GoToLocationsAsync(LanguageFeatures.References), HasEditor);
@@ -180,7 +192,7 @@ public sealed partial class MainFrame
         On(WFCCommand.AppAbout, ShowAbout);
 
         On(IdeCommand.StatusPosition, () => ShowPalette(":"));
-        On(IdeCommand.StatusProblems, () => ProblemList.ShowPane(true, true));
+        On(IdeCommand.StatusProblems, () => ShowPanel(ProblemList));
         On(IdeCommand.StatusEncoding, () => { });
         OnAsync(IdeCommand.StatusLanguage, ChooseLanguageAsync);
         OnAsync(IdeCommand.StatusIndentation, ChooseIndentationAsync);
@@ -798,7 +810,7 @@ public sealed partial class MainFrame
         SaveAllWithFiles();
         bool success = await tasks.RunAsync(task, all);
         if (!IsDisposed && !success && Ide.Problems.Any(entry => entry.Owner.StartsWith("task:")))
-            ProblemList.ShowPane(true);
+            ShowPanel(ProblemList, false);
         return success;
     }
 
@@ -859,7 +871,7 @@ public sealed partial class MainFrame
 
     public void ShowOutput(string channel, bool activate)
     {
-        OutputText.ShowPane(true, activate);
+        ShowPanel(OutputText, activate);
         OutputText.Select(channel);
     }
 

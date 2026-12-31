@@ -81,9 +81,12 @@ public sealed partial class MainFrame
         Fill(folding, [IdeCommand.ToggleFold, IdeCommand.FoldAll, IdeCommand.UnfoldAll]);
         ToolStripMenuItem zoom = new("&Zoom");
         Fill(zoom, [IdeCommand.ZoomIn, IdeCommand.ZoomOut, IdeCommand.ZoomReset]);
+        ToolStripMenuItem moveTab = new("&Move Tab");
+        Fill(moveTab, [(IdeCommand.MoveTab, "&Choose Tab and Place..."), null, (IdeCommand.MoveTabRight, "Into &Next Group"), (IdeCommand.MoveTabLeft, "Into &Previous Group"),
+            (IdeCommand.SplitTabDown, "Into Group &Below"), (IdeCommand.MoveTabToWindow, "Into New &Window"), null, (IdeCommand.ResetLayout, "&Reset Layout")]);
         Menu("&View", (IdeCommand.CommandPalette, "&Command Palette..."), null, (IdeCommand.ViewExplorer, "&Explorer"), (IdeCommand.ViewSearch, "&Search"),
             (IdeCommand.ViewExtensions, "E&xtensions"), (IdeCommand.ViewProblems, "&Problems"), (IdeCommand.ViewOutput, "&Output"), (IdeCommand.ViewOutline, "Outli&ne"), null,
-            (IdeCommand.PrimarySideBar, "Primary Side B&ar"), (IdeCommand.SecondarySideBar, "Secondar&y Side Bar"), (IdeCommand.FlipSideBars, "Fl&ip Left and Right Side Bars"), (IdeCommand.MovePanel, "&Move Panel..."), null,
+            (IdeCommand.PrimarySideBar, "Primary Side B&ar"), (IdeCommand.SecondarySideBar, "Secondar&y Side Bar"), (IdeCommand.FlipSideBars, "Fl&ip Left and Right Side Bars"), moveTab, null,
             (WFCCommand.ViewToolBars, "Too&lbars"), (WFCCommand.ViewStatusBar, "Status &Bar"), theme, null,
             (IdeCommand.WordWrap, "&Word Wrap"), (IdeCommand.Whitespace, "&Render Whitespace"), zoom, folding);
         Fill(theme, [null, (IdeCommand.SelectColorTheme, "VS Code &Color Theme..."), (IdeCommand.TintToolbars, "&Tint with Color Theme"), (IdeCommand.ThemedFrame, "Styled Title &Bar and Borders"), (WFCCommand.ViewSkin, "C&olors...")]);

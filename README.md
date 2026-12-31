@@ -26,10 +26,10 @@ and blue theme of Office 2003. It is a native Windows Forms application for .NET
 - **Colors.** Uses the grammars and color themes of VS Code. A theme can also tint the toolbars and borders.
 - **Quick menu.** <kbd>Ctrl</kbd>+<kbd>P</kbd> finds files by a few letters, and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> finds
   every command.
-- **Real toolbars and panes.** Toolbars can be moved and customized, and panes can be docked. There are eleven looks in
+- **Real toolbars.** Toolbars can be moved and customized. There are eleven looks in
   *View > Theme*, from Office 2003 and Visual Studio 2005 to Office 2010 and Windows 7.
-- **Two side bars.** Panels are at the left and right as in VS Code. The side bars can be hidden and flipped, and each panel can be
-  dragged to another place.
+- **Docking.** Files and panels are the same kind of tab. Each can be dragged into any group, to any side, beside another tab, or
+  into a window of its own. The two side bars can be hidden and flipped as in VS Code.
 - **Tasks.** Runs the tasks of `tasks.json` and the scripts of `package.json`, and lists the errors of TypeScript, MSBuild, GCC,
   ESLint, Rust, and Go in the Problems pane.
 - **Search.** Finds text in all files, with regular expressions, and leaves out what `.gitignore` names.
@@ -96,6 +96,7 @@ The shortcuts are those of VS Code. The most useful ones:
 | <kbd>Ctrl</kbd>+<kbd>F5</kbd> | Run without debugging |
 | <kbd>Ctrl</kbd>+<kbd>K</kbd> <kbd>Ctrl</kbd>+<kbd>T</kbd> | Choose a color theme |
 | <kbd>Ctrl</kbd>+<kbd>B</kbd> / <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>B</kbd> | Show or hide the primary / secondary side bar |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Right</kbd> / <kbd>Left</kbd> | Move the tab into the next / previous group, or a new one |
 
 *Tools > Keyboard Shortcuts* opens `keybindings.json`, which has the format of VS Code.
 
@@ -121,12 +122,15 @@ The shortcuts are those of VS Code. The most useful ones:
 can do, so only install those that you trust. [Extensions](docs/extensions.md) explains which parts of the API of VS Code work, and
 how to limit what extensions may do.
 
-## Side bars
+## Tabs and side bars
 
 The primary side bar has the Explorer, Search, and Extensions, and the secondary one the Outline of the file.
 
 - *View > Flip Left and Right Side Bars* swaps them with everything in them. It changes `workbench.sideBar.location`.
-- *View > Move Panel* moves one panel to the left, right, or bottom. Panels can also be dragged by their tab or caption.
+- Drag the tab of any file or panel to the middle of a group to add it there, or near an edge of the group to split it. The outer edge
+  of the window docks at that side, and outside of the window the tab gets a window of its own. <kbd>Ctrl</kbd> does that
+  everywhere, and <kbd>Esc</kbd> cancels. The empty space beside the tabs drags the whole group.
+- *View > Move Tab* does the same without the mouse, and so does a right click on a tab. *Reset Layout* puts everything back.
 
 ## Plugins
 

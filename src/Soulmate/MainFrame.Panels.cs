@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using DrSounds.WFC;
 using Soulmate.Core;
 
@@ -10,42 +9,88 @@ public enum SideBar { Primary, Secondary }
 public sealed partial class MainFrame
 {
     private const string LocationSetting = "workbench.sideBar.location";
-    /// <summary>The names of the panels that went away with their side bar, and come back with it.</summary>
-    private readonly HashSet<string> folded = [];
-    private bool layoutLoaded;
+    private readonly List<(WFCDockablePane Pane, Func<DockPlace> Usual)> panels = [];
 
     /// <summary>The side where the layout has the primary side bar now.</summary>
-    public DockStyle PrimarySide { get; private set; } = DockStyle.Left;
+    public DockPlace PrimarySide { get; private set; } = DockPlace.Left;
+    public DockPlace SideOf(SideBar bar) => (bar == SideBar.Primary) == (PrimarySide == DockPlace.Left) ? DockPlace.Left : DockPlace.Right;
+    public bool IsSideBarVisible(SideBar bar) => Docks.Layout[SideOf(bar)].IsShown;
 
-    public DockStyle SideOf(SideBar bar) => bar == SideBar.Primary ? PrimarySide : Opposite(PrimarySide);
+    /// <summary>All panels, also those that are hidden.</summary>
+    public IReadOnlyList<WFCDockablePane> Panels => [.. panels.Select(panel => panel.Pane)];
+    public DockPlace PlaceOf(WFCDockablePane pane) => Docks.Layout.RegionOf(TabOf(pane)).Place;
+    /// <summary>Whether the panel has a tab, although another one can be in front of it.</summary>
+    public bool IsPanelVisible(WFCDockablePane pane) => Docks.Find(pane) is { } item && Docks.Layout.IsShown(item);
+    private DockItem TabOf(WFCDockablePane pane) => Docks.Find(pane) ?? throw new ArgumentException($"{pane.Text} is not a panel of this window.", nameof(pane));
 
-    private static DockStyle Opposite(DockStyle side) => side == DockStyle.Left ? DockStyle.Right : DockStyle.Left;
+    /// <summary>The tab for commands about tabs: the one that was used last, or that of the active editor.</summary>
+    public DockItem? ActiveTab => Docks.ActiveItem is { } item && Docks.Layout.IsShown(item) ? item : Docks.Find(ActiveEditor);
 
-    public bool IsSideBarVisible(SideBar bar) => PanelsAt(SideOf(bar)).Any(pane => pane.IsPaneVisible);
+    // --- Set up ----------------------------------------------------------------------------------
 
-    private WFCDockablePane[] PanelsAt(DockStyle side) => [.. Panes.Where(pane => pane.DockSide == side)];
-
-    private Size PanelSize => LogicalToDeviceUnits(new Size(270, 220));
+    private DockWorkspace CreateDocks()
+    {
+        PrimarySide = state.GetString("sideBarLocation") == "right" ? DockPlace.Right : DockPlace.Left;
+        DockWorkspace docks = new(this, DockLayout.Load(state["layout"]), LogicalToDeviceUnits(new Size(270, 220)), () =>
+        [
+            ("Go to File", KeyText(IdeCommand.GoToFile)), ("Show All Commands", KeyText(IdeCommand.CommandPalette)),
+            ("Open Folder", KeyText(IdeCommand.OpenFolder)), ("Find in Files", KeyText(IdeCommand.FindInFiles))
+        ], HandleKey);
+        docks.Activated += item =>
+        {
+            if (DockTab.Of(item)?.Control is EditorView { TextDocument: { } document } view && view != ActiveEditor)
+                Select(document);
+        };
+        docks.CloseRequested += items => CloseTabs(items);
+        docks.MenuRequested += ShowTabMenu;
+        // What plugins see of their panes.
+        docks.Changed += () => panels.ForEach(panel => panel.Pane.ShowPane(IsPanelVisible(panel.Pane)));
+        return docks;
+    }
 
     private void CreatePanels()
     {
-        foreach (WFCDockablePane pane in new WFCDockablePane[] { Explorer, Search, ExtensionList, Outline, ProblemList, OutputText })
-            pane.Size = PanelSize;
-        PrimarySide = state.GetString("sideBarLocation") == "right" ? DockStyle.Right : DockStyle.Left;
-        folded.UnionWith(state["foldedPanels"].Strings());
-        DockPane(Explorer, SideOf(SideBar.Primary));
-        AttachPane(Search, Explorer);
-        AttachPane(ExtensionList, Explorer);
-        DockPane(Outline, SideOf(SideBar.Secondary));
-        DockPane(ProblemList, DockStyle.Bottom);
-        AttachPane(OutputText, ProblemList);
+        AddPanel(Explorer, () => SideOf(SideBar.Primary));
+        AddPanel(Search, () => SideOf(SideBar.Primary));
+        AddPanel(ExtensionList, () => SideOf(SideBar.Primary));
+        AddPanel(Outline, () => SideOf(SideBar.Secondary));
+        AddPanel(ProblemList, () => DockPlace.Bottom);
+        AddPanel(OutputText, () => DockPlace.Bottom);
+        ApplySideBarLocation();
+        Docks.Update();
     }
 
-    /// <summary>Called when the panels are where the user had them the last time.</summary>
-    private void PanelsLoaded()
+    private void AddPanel(WFCDockablePane pane, Func<DockPlace> usual)
     {
-        layoutLoaded = true;
-        ApplySideBarLocation();
+        void Focus()
+        {
+            if (!pane.ContainsFocus && !pane.SelectNextControl(null, true, true, true, false))
+                pane.Focus();
+        }
+        Docks.Layout.Add(pane.Name, new DockTab(pane, () => pane.Text, pane.Image, null, Focus), usual());
+        pane.TextChanged += (_, _) => Docks.TitlesChanged();
+        panels.Add((pane, usual));
+    }
+
+    /// <summary>Adds the panel of a plugin as a tab of a side bar. Where the user has moved it wins.</summary>
+    internal void AddPanel(WFCFrameContext context, WFCDockablePane pane, SideBar bar)
+    {
+        AddPanel(pane, () => SideOf(bar));
+        Docks.Update();
+        context.OnDetach(() =>
+        {
+            // The layout remembers the place, in case that the plugin comes back.
+            if (Docks.Find(pane) is { } item)
+                item.Content = null;
+            panels.RemoveAll(panel => panel.Pane == pane);
+            Docks.Update();
+            pane.Dispose();
+        });
+    }
+
+    /// <summary>Tells what went wrong with plugins.</summary>
+    private void PluginsLoaded()
+    {
         (string Name, Exception Error)[] failures = [.. App.Plugins.LoadErrors.Select(error => (error.FilePath, error.Exception)),
             .. App.Plugins.All.Where(plugin => plugin.Error is not null).Select(plugin => (plugin.Title, plugin.Error!))];
         foreach ((string name, Exception error) in failures)
@@ -54,91 +99,153 @@ public sealed partial class MainFrame
             _ = notifications.ShowAsync("warning", $"{(failures.Length == 1 ? "A plugin" : $"{failures.Length} plugins")} could not be loaded. The Output pane has the details.", []);
     }
 
-    private void SavePanels()
+    private void SaveLayout()
     {
-        state["sideBarLocation"] = PrimarySide == DockStyle.Right ? "right" : "left";
-        state["foldedPanels"] = ToArray(folded);
+        state["sideBarLocation"] = PrimarySide == DockPlace.Right ? "right" : "left";
+        state["layout"] = Docks.Layout.Save(item => !item.Name.StartsWith(UntitledPrefix));
     }
 
-    /// <summary>Shows a panel in front, together with the others if its side bar was hidden.</summary>
-    public void ShowPanel(WFCDockablePane pane)
+    // --- Commands --------------------------------------------------------------------------------
+
+    /// <summary>While a panel has the focus, it gets commands first, for example Copy.</summary>
+    public override bool OnCmdMsg(WFCCommandMessage message) =>
+        // Can be called by the constructor of the base class.
+        DockTab.Of(Docks?.FocusedItem)?.Control is WFCDockablePane pane && pane.OnCmdMsg(message) || base.OnCmdMsg(message);
+
+    /// <summary>Brings a panel to the front, and shows its side if it was hidden.</summary>
+    public void ShowPanel(WFCDockablePane pane, bool activate = true)
     {
-        if (folded.Contains(pane.Name))
-            Unfold(pane.DockSide);
-        pane.ShowPane(true, true);
+        if (activate)
+            Docks.Activate(TabOf(pane));
+        else
+            Docks.Show(TabOf(pane));
     }
 
     private void TogglePanel(WFCDockablePane pane)
     {
-        if (pane.ContainsFocus && pane.IsPaneVisible)
-            pane.ShowPane(false);
+        if (pane.ContainsFocus && IsPanelVisible(pane))
+            CloseTabs([TabOf(pane)]);
         else
             ShowPanel(pane);
     }
 
     public void ToggleSideBar(SideBar bar)
     {
-        DockStyle side = SideOf(bar);
-        WFCDockablePane[] panes = PanelsAt(side);
-        if (panes.Length == 0)
+        DockPlace side = SideOf(bar);
+        bool focused = Docks.FocusedItem is { } item && Docks.Layout.RegionOf(item).Place == side;
+        if (!Docks.Layout.Toggle(side))
         {
-            _ = notifications.ShowAsync("information", $"There is no panel at the {side.ToString().ToLowerInvariant()}. Drag one there, or choose View > Move Panel.", []);
+            _ = notifications.ShowAsync("information", $"There is no tab at the {side.ToString().ToLowerInvariant()}. Drag one there, or choose View > Move Tab.", []);
             return;
         }
-        WFCDockablePane[] visible = [.. panes.Where(pane => pane.IsPaneVisible)];
-        if (visible.Length == 0)
-        {
-            Unfold(side);
-            return;
-        }
-        bool focused = visible.Any(pane => pane.ContainsFocus);
-        foreach (WFCDockablePane pane in visible)
-        {
-            folded.Add(pane.Name);
-            pane.ShowPane(false);
-        }
+        Docks.Update();
         if (focused)
             FocusEditor();
     }
 
-    /// <summary>Brings back the panels that were hidden together, or all if the user has closed them one by one.</summary>
-    private void Unfold(DockStyle side)
+    /// <summary>Shows the active editor if another tab is in front of it, so that commands do not change what the user cannot see.</summary>
+    private void RevealEditor()
     {
-        WFCDockablePane[] panes = PanelsAt(side), hidden = [.. panes.Where(pane => folded.Contains(pane.Name))];
-        foreach (WFCDockablePane pane in hidden.Length > 0 ? hidden : panes)
+        if (Docks.Find(ActiveEditor) is { } item && (item.Group!.Active != item || !Docks.Layout.IsShown(item)))
+            Docks.Activate(item);
+    }
+
+    /// <summary>Whether a tab is one that the commands for the next and previous tab go to.</summary>
+    private bool IsMainTab(DockItem item) => Docks.Layout.IsShown(item) && (DockTab.Of(item)?.Control is EditorView || Docks.Layout.RegionOf(item).Place is DockPlace.Main or DockPlace.Window);
+
+    private void SelectNextTab(int direction)
+    {
+        DockItem[] items = [.. Docks.Layout.Items.Where(IsMainTab)];
+        if (items.Length == 0)
+            return;
+        int index = Array.IndexOf(items, ActiveTab);
+        if (index < 0)
+            index = Array.IndexOf(items, Docks.Find(ActiveEditor));
+        Docks.Activate(items[index < 0 ? 0 : (index + direction + items.Length) % items.Length]);
+    }
+
+    // --- Move ------------------------------------------------------------------------------------
+
+    private static string Describe(DockPlace place) => place switch
+    {
+        DockPlace.Main => "Main View", DockPlace.Left => "Left Side", DockPlace.Right => "Right Side", DockPlace.Top => "Top", DockPlace.Bottom => "Bottom", _ => "New Window"
+    };
+
+    private IEnumerable<DockPlace> PlacesFor(DockItem item)
+    {
+        DockPlace current = Docks.Layout.RegionOf(item).Place;
+        return new[] { DockPlace.Main, DockPlace.Left, DockPlace.Right, DockPlace.Bottom, DockPlace.Window }.Where(place => place != current);
+    }
+
+    /// <summary>Moves a file or a panel to the main view, to a side, or to a window. It gets a tab if others are there.</summary>
+    public void MoveTab(DockItem item, DockPlace place)
+    {
+        if (place == DockPlace.Window)
         {
-            folded.Remove(pane.Name);
-            pane.ShowPane(true);
+            MoveTabToWindow(item);
+            return;
         }
+        if (Docks.Layout.RegionOf(item).Place == place)
+            return;
+        Docks.Layout.Move([item], place);
+        Docks.Activate(item);
     }
 
-    /// <summary>Moves a panel to a side, where it gets a tab if other panels are there.</summary>
-    public void MovePanel(WFCDockablePane pane, DockStyle side)
+    public void MovePanel(WFCDockablePane pane, DockPlace place) => MoveTab(TabOf(pane), place);
+
+    private void MoveTabToWindow(DockItem item)
     {
-        if (pane.DockSide == side)
-            return;
-        WFCDockablePane[] others = PanelsAt(side);
-        if ((others.FirstOrDefault(other => other.IsPaneVisible) ?? others.FirstOrDefault()) is { } target)
-            AttachPane(pane, target);
-        else
-            DockPane(pane, side);
-        ShowPanel(pane);
+        Size size = LogicalToDeviceUnits(DockTab.Of(item)?.Control is EditorView ? new Size(700, 500) : new Size(340, 440));
+        Docks.Float([item], new Rectangle(new Point(Left + (Width - size.Width) / 2, Top + (Height - size.Height) / 2), size));
     }
 
-    private async Task ChoosePanelToMoveAsync()
+    /// <summary>Puts a tab beside the others of its group.</summary>
+    public void SplitTab(DockItem item, DockZone zone)
     {
-        static string Describe(DockStyle side) => side switch { DockStyle.Left => "Left", DockStyle.Right => "Right", DockStyle.Bottom => "Bottom", DockStyle.Top => "Top", _ => "Floating" };
-        if (await PickAsync(Panes.Select(pane => new QuickItem(pane.Text, Describe(pane.DockSide), pane)), "Move which panel?") is not WFCDockablePane chosen)
-            return;
-        if (await PickAsync(new[] { DockStyle.Left, DockStyle.Right, DockStyle.Bottom }.Where(side => side != chosen.DockSide).Select(side => new QuickItem(Describe(side), null, side)),
-            $"Move {chosen.Text} to which side?") is DockStyle target && !chosen.IsDisposed)
-            MovePanel(chosen, target);
+        if (Docks.Layout.Move([item], item.Group!, zone))
+            Docks.Activate(item);
     }
+
+    /// <summary>Moves the active tab into the group beside it, or into a new one if it is in the last group.</summary>
+    private void MoveTabToGroup(int direction)
+    {
+        DockItem item = ActiveTab!;
+        DockGroup[] groups = [.. Docks.Layout.RegionOf(item).Groups.Where(group => group.IsShown)];
+        int index = Array.IndexOf(groups, item.Group) + direction;
+        if (index < 0 || index >= groups.Length)
+            SplitTab(item, direction > 0 ? DockZone.Right : DockZone.Left);
+        else if (Docks.Layout.Move([item], groups[index], DockZone.Fill))
+            Docks.Activate(item);
+    }
+
+    private async Task ChooseTabToMoveAsync()
+    {
+        if (await PickAsync(Docks.Layout.Items.Where(item => item.Content is not null).OrderByDescending(item => item == ActiveTab)
+            .Select(item => new QuickItem(DockTab.Of(item)!.Title, Describe(Docks.Layout.RegionOf(item).Place), item)), "Move which tab or panel?") is not DockItem { Group: not null } chosen)
+            return;
+        if (await PickAsync(PlacesFor(chosen).Select(place => new QuickItem(Describe(place), null, place)), $"Move {DockTab.Of(chosen)?.Title} to where?") is DockPlace target && chosen is { Group: not null, Content: not null })
+            MoveTab(chosen, target);
+    }
+
+    /// <summary>Brings all files back to the main view, and all panels to their usual sides.</summary>
+    private void ResetLayout()
+    {
+        DockLayout old = Docks.Layout, layout = new();
+        foreach (DockItem item in old.Items.Where(item => DockTab.Of(item)?.Control is EditorView))
+            layout.Add(item.Name, item.Content!, DockPlace.Main);
+        foreach ((WFCDockablePane pane, Func<DockPlace> usual) in panels)
+            layout.Add(pane.Name, Docks.Find(pane)!.Content!, usual());
+        Docks.Replace(layout);
+        if (ActiveTextDocument is { } document)
+            Show(document);
+    }
+
+    // --- Flip ------------------------------------------------------------------------------------
 
     /// <summary>Swaps everything at the left with everything at the right, and remembers it in the settings of the user.</summary>
     public void FlipSideBars()
     {
-        string wanted = PrimarySide == DockStyle.Left ? "right" : "left";
+        string wanted = PrimarySide == DockPlace.Left ? "right" : "left";
         SetUserSetting(LocationSetting, wanted);
         if (Ide.Settings.GetString(LocationSetting) != wanted)
             _ = notifications.ShowAsync("information", $"The settings of this workspace set {LocationSetting}, which wins over your own.", []);
@@ -146,44 +253,11 @@ public sealed partial class MainFrame
 
     private void ApplySideBarLocation()
     {
-        DockStyle wanted = Ide.Settings.GetString(LocationSetting) == "right" ? DockStyle.Right : DockStyle.Left;
-        if (!layoutLoaded || wanted == PrimarySide)
+        DockPlace wanted = Ide.Settings.GetString(LocationSetting) == "right" ? DockPlace.Right : DockPlace.Left;
+        if (wanted == PrimarySide)
             return;
-        // The saved layout has everything: the order, tabs, and widths, and also the panels of plugins that are turned off.
-        string path = Path.Combine(Path.GetTempPath(), $"soulmate-layout-{Guid.NewGuid():N}.json");
-        try
-        {
-            SaveBarState(path);
-            JsonObject layout = Jsonc.ReadObject(path);
-            foreach (JsonNode item in layout["PaneGroups"].Items().Concat(layout["PaneSites"].Items()))
-            {
-                if (item.GetString("Side") is "Left" or "Right")
-                    item["Side"] = item.GetString("Side") == "Left" ? "Right" : "Left";
-            }
-            File.WriteAllText(path, layout.ToJsonString());
-            if (LoadBarState(path))
-                PrimarySide = wanted;
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            Ide.Write("Soulmate", $"The side bars could not be flipped: {exception.Message}");
-        }
-        finally
-        {
-            File.Delete(path);
-        }
-    }
-
-    /// <summary>Adds the panel of a plugin as a tab of a side bar. Where the user has moved it wins.</summary>
-    internal void AddPanel(WFCFrameContext context, WFCDockablePane pane, SideBar bar)
-    {
-        DockStyle side = SideOf(bar);
-        WFCDockablePane? target = PanelsAt(side).FirstOrDefault();
-        if (pane.Size == new Size(200, 200))
-            pane.Size = PanelSize;
-        context.AddPane(pane, side);
-        // Later, the pane is already where the user had it.
-        if (!layoutLoaded && target is not null)
-            AttachPane(pane, target);
+        PrimarySide = wanted;
+        Docks.Layout.Flip();
+        Docks.Update();
     }
 }

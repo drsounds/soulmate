@@ -262,7 +262,7 @@ public class WindowTests
         using TestFolder folder = CreateSample();
         Harness.Run(folder.Path, async frame =>
         {
-            frame.ExtensionList.ShowPane(true, true);
+            frame.ShowPanel(frame.ExtensionList);
             frame.ExtensionList.Search("prettier");
             await Harness.Until(() => frame.ExtensionList.Count > 0, "the registry");
             (await Harness.Capture(frame, "extensions")).Dispose();
@@ -279,14 +279,14 @@ public class WindowTests
         {
             EditorDocument document = frame.OpenFile(Path.Combine(folder.Path, "src", "greet.ts"))!;
             await Harness.Until(() => frame.Outline.Tree.Nodes.Cast<TreeNode>().Any(node => node.Text == "Person"), "the outline");
-            Assert.Equal((DockStyle.Left, DockStyle.Right), (frame.Explorer.DockSide, frame.Outline.DockSide));
+            Assert.Equal((DockPlace.Left, DockPlace.Right), (frame.PlaceOf(frame.Explorer), frame.PlaceOf(frame.Outline)));
             frame.ShowPanel(frame.Search);
             int width = frame.Search.Width;
             (await Harness.Capture(frame, "panels")).Dispose();
 
             frame.ExecuteCommand(IdeCommand.FlipSideBars);
-            Assert.Equal((DockStyle.Right, DockStyle.Left, DockStyle.Bottom), (frame.Explorer.DockSide, frame.Outline.DockSide, frame.ProblemList.DockSide));
-            Assert.Equal(["Explorer", "Search", "Extensions"], frame.Explorer.TabbedPanes.Select(pane => pane.Name));
+            Assert.Equal((DockPlace.Right, DockPlace.Left, DockPlace.Bottom), (frame.PlaceOf(frame.Explorer), frame.PlaceOf(frame.Outline), frame.PlaceOf(frame.ProblemList)));
+            Assert.Equal(["Explorer", "Search", "Extensions"], TabsWith(frame, frame.Explorer));
             Assert.True(frame.Search.Visible);
             Assert.Equal(width, frame.Search.Width);
             Assert.Equal("right", Jsonc.ReadObject(frame.Ide.Paths.SettingsFile).GetString("workbench.sideBar.location"));
@@ -297,23 +297,122 @@ public class WindowTests
             await Harness.Until(() => !frame.IsSideBarVisible(SideBar.Primary), "the side bar to hide");
             Assert.True(frame.IsSideBarVisible(SideBar.Secondary));
             frame.ShowPanel(frame.Explorer);
-            Assert.True(frame.Search.IsPaneVisible && frame.ExtensionList.IsPaneVisible && frame.Explorer.Visible);
+            Assert.True(frame.IsPanelVisible(frame.Search) && frame.ExtensionList.IsPaneVisible && frame.Explorer.Visible);
 
-            frame.MovePanel(frame.Search, DockStyle.Left);
-            Assert.Equal(["Outline", "Search"], frame.Search.TabbedPanes.Select(pane => pane.Name));
-            frame.MovePanel(frame.Search, DockStyle.Bottom);
-            Assert.Equal(DockStyle.Bottom, frame.Search.DockSide);
+            frame.MovePanel(frame.Search, DockPlace.Left);
+            Assert.Equal(["Outline", "Search"], TabsWith(frame, frame.Search));
+            frame.MovePanel(frame.Search, DockPlace.Bottom);
+            Assert.Equal(DockPlace.Bottom, frame.PlaceOf(frame.Search));
             frame.ToggleSideBar(SideBar.Secondary);
         });
         Harness.Run(folder.Path, frame =>
         {
-            Assert.Equal((DockStyle.Right, DockStyle.Left, DockStyle.Bottom), (frame.Explorer.DockSide, frame.Outline.DockSide, frame.Search.DockSide));
+            Assert.Equal((DockPlace.Right, DockPlace.Left, DockPlace.Bottom), (frame.PlaceOf(frame.Explorer), frame.PlaceOf(frame.Outline), frame.PlaceOf(frame.Search)));
             Assert.False(frame.IsSideBarVisible(SideBar.Secondary));
             frame.ToggleSideBar(SideBar.Secondary);
-            Assert.True(frame.Outline.IsPaneVisible);
+            Assert.True(frame.IsPanelVisible(frame.Outline));
             frame.FlipSideBars();
-            Assert.Equal((DockStyle.Left, DockStyle.Right), (frame.Explorer.DockSide, frame.Outline.DockSide));
+            Assert.Equal((DockPlace.Left, DockPlace.Right), (frame.PlaceOf(frame.Explorer), frame.PlaceOf(frame.Outline)));
             return Task.CompletedTask;
+        });
+    }
+
+    private static DockItem Item(MainFrame frame, Control control) => frame.Docks.Find(control)!;
+    private static IEnumerable<string> TabsWith(MainFrame frame, Control control) => Item(frame, control).Group!.Tabs.Select(item => DockTab.Of(item)!.Title);
+
+    [Fact]
+    public void DocksFilesAndPanelsAnywhere()
+    {
+        using TestFolder folder = CreateSample();
+        string script = Path.Combine(folder.Path, "src", "greet.ts"), tool = Path.Combine(folder.Path, "src", "tool.py"), readme = Path.Combine(folder.Path, "README.md");
+        Harness.Run(folder.Path, async frame =>
+        {
+            EditorView first = frame.OpenFile(script)!.View!, second = frame.OpenFile(tool)!.View!, third = frame.OpenFile(readme)!.View!;
+            Assert.Equal(["greet.ts", "tool.py", "README.md"], TabsWith(frame, first));
+            Assert.True(third.Visible && !first.Visible);
+
+            // Files side by side, with a panel as a tab of one of them, and a file in a side bar.
+            frame.SplitTab(Item(frame, third), DockZone.Right);
+            Assert.True(third.Visible && second.Visible);
+            Assert.True(third.PointToScreen(default).X >= second.PointToScreen(default).X + second.Width);
+            Assert.True(frame.Docks.Layout.Move([Item(frame, frame.Outline)], Item(frame, third).Group!, DockZone.Fill));
+            frame.MoveTab(Item(frame, first), frame.SideOf(SideBar.Primary));
+            Assert.Equal(["README.md", "Outline"], TabsWith(frame, third));
+            Assert.Equal(["Explorer", "Search", "Extensions", "greet.ts"], TabsWith(frame, first));
+            Assert.Equal("greet.ts", frame.ActiveTextDocument!.Title);
+            Assert.Equal(TypeScript, first.Editor.Text);
+            (await Harness.Capture(frame, "docking")).Dispose();
+
+            // A command for the editor brings it to the front, and new files open in the main view.
+            frame.ShowPanel(frame.Outline);
+            Assert.False(third.Visible);
+            frame.OpenFile(readme);
+            Assert.True(third.Visible && frame.ActiveEditor == third);
+            frame.ShowPanel(frame.Outline);
+            frame.ExecuteCommand(IdeCommand.Find);
+            Assert.True(third.Visible);
+            Assert.Equal(DockPlace.Main, frame.Docks.Layout.RegionOf(Item(frame, frame.NewFile()!.View!)).Place);
+            Assert.True(frame.CloseEditor(frame.ActiveTextDocument!));
+            Assert.Equal(3, frame.Ide.Documents.Count);
+
+            // A window of its own.
+            frame.MoveTab(Item(frame, second), DockPlace.Window);
+            Assert.NotSame(frame, second.FindForm());
+            Assert.True(second.Visible);
+            frame.MoveTab(Item(frame, frame.ProblemList), DockPlace.Window);
+            Assert.Equal(2, frame.OwnedForms.Count(form => form.Visible));
+            (await Harness.Capture(second.FindForm()!, "docking-window")).Dispose();
+            second.Editor.AppendText("# more\n");
+            Assert.EndsWith("*", second.FindForm()!.Text);
+            Assert.True(frame.Save(second.TextDocument!, tool));
+            frame.MovePanel(frame.ProblemList, DockPlace.Main);
+            Assert.Single(frame.OwnedForms, form => form.Visible);
+            // A renamed file stays where it is.
+            File.Move(tool, tool + "w");
+            frame.FileMoved(tool, tool + "w");
+            Assert.Equal(DockPlace.Window, frame.Docks.Layout.RegionOf(Item(frame, frame.FindDocument(tool + "w")!.View!)).Place);
+        });
+        Harness.Run(folder.Path, frame =>
+        {
+            DockPlace Place(string path) => frame.Docks.Layout.RegionOf(Item(frame, frame.OpenFile(path)!.View!)).Place;
+            // The command line only names the folder, so the files open again as new ones, but the panels are where they were.
+            Assert.Equal((DockPlace.Main, DockPlace.Main), (frame.PlaceOf(frame.Outline), frame.PlaceOf(frame.ProblemList)));
+            Assert.Equal((DockPlace.Main, DockPlace.Main), (Place(script), Place(tool + "w")));
+            frame.ExecuteCommand(IdeCommand.ResetLayout);
+            Assert.Equal((DockPlace.Right, DockPlace.Bottom), (frame.PlaceOf(frame.Outline), frame.PlaceOf(frame.ProblemList)));
+            Assert.Equal(2, frame.Docks.Layout.Main.Groups.Single().Tabs.Count());
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public void DragsTabsWithTheMouse()
+    {
+        using TestFolder folder = CreateSample();
+        Harness.Run(folder.Path, async frame =>
+        {
+            EditorView editor = frame.OpenFile(Path.Combine(folder.Path, "README.md"))!.View!;
+            Assert.Equal(DockPlace.Left, frame.PlaceOf(frame.Explorer));
+
+            // The first tab of the primary side bar goes to the right half of the editor.
+            await Harness.DragFirstTab(frame.Explorer.Parent!, editor.PointToScreen(new Point(editor.Width - 20, editor.Height / 2)));
+            await Harness.Until(() => frame.PlaceOf(frame.Explorer) == DockPlace.Main, "the panel beside the editor");
+            Assert.Equal(["Explorer"], TabsWith(frame, frame.Explorer));
+            Assert.True(frame.Explorer.Left + frame.Explorer.Parent!.Left > editor.Parent!.Left);
+
+            // The file goes among the tabs of the panel, and then to the left edge of the window.
+            await Harness.DragFirstTab(editor.Parent!, frame.Explorer.Parent!.PointToScreen(new Point(5, 8)));
+            await Harness.Until(() => TabsWith(frame, editor).SequenceEqual(["README.md", "Explorer"]), "the two tabs");
+            await Harness.DragFirstTab(editor.Parent!, frame.Docks.Area.PointToScreen(new Point(2, 200)));
+            await Harness.Until(() => frame.Docks.Layout.RegionOf(Item(frame, editor)).Place == DockPlace.Left, "the file at the left side");
+            Assert.Equal(["README.md"], TabsWith(frame, editor));
+            (await Harness.Capture(frame, "docking-dragged")).Dispose();
+
+            // Outside of the window, it gets its own.
+            await Harness.DragFirstTab(editor.Parent!, frame.PointToScreen(new Point(300, -10)));
+            await Harness.Until(() => editor.FindForm() != frame, "the window");
+            Assert.True(frame.CloseEditor(editor.TextDocument!));
+            Assert.Empty(frame.Docks.Layout.Windows);
         });
     }
 
@@ -331,20 +430,20 @@ public class WindowTests
             WFCPlugin plugin = Assert.Single(frame.App.Plugins.All);
             Assert.Null(plugin.Error);
             Assert.Single(frame.App.Plugins.LoadErrors);
-            WFCDockablePane pane = Assert.Single(frame.Panes, pane => pane.Text == "Statistics");
-            Assert.Equal(["Outline", "soulmate.samples.statistics"], pane.TabbedPanes.Select(item => item.Name));
+            WFCDockablePane pane = Assert.Single(frame.Panels, pane => pane.Text == "Statistics");
+            Assert.Equal(["Outline", "Statistics"], TabsWith(frame, pane));
             frame.OpenFile(Path.Combine(folder.Path, "README.md"));
             frame.ShowPanel(pane);
             Assert.Contains("Lines: 4", pane.Controls[0].Text);
             (await Harness.Capture(frame, "plugin")).Dispose();
 
-            frame.MovePanel(pane, DockStyle.Left);
+            frame.MovePanel(pane, DockPlace.Left);
             Assert.True(frame.App.Plugins.SetEnabled(plugin, false));
-            Assert.DoesNotContain(frame.Panes, pane => pane.Text == "Statistics");
+            Assert.DoesNotContain(frame.Panels, pane => pane.Text == "Statistics");
             // A panel that is not there at the moment flips too.
             frame.FlipSideBars();
             Assert.True(frame.App.Plugins.SetEnabled(plugin, true));
-            Assert.Equal(DockStyle.Right, Assert.Single(frame.Panes, pane => pane.Text == "Statistics").DockSide);
+            Assert.Equal(DockPlace.Right, frame.PlaceOf(Assert.Single(frame.Panels, pane => pane.Text == "Statistics")));
         });
     }
 

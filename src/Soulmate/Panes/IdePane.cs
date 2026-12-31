@@ -64,9 +64,6 @@ public abstract class IdePane : WFCDockablePane
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
-        // A pane that floats is not in the main window, which would handle its keys otherwise.
-        if (IsFloating && Main.HandleKey(keyData))
-            return true;
         if (keyData == Keys.Escape && !IsEditing)
         {
             Main.FocusEditor();
