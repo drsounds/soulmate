@@ -12,7 +12,7 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- Soulmate is already there when it loads the plugin, so nothing is copied next to it. -->
-    <PackageReference Include="DrSounds.WFC" Version="0.3.3" ExcludeAssets="runtime" />
+    <PackageReference Include="DrSounds.WFC" Version="0.3.4" ExcludeAssets="runtime" />
     <ProjectReference Include="..\..\src\Soulmate\Soulmate.csproj" Private="false" ExcludeAssets="runtime" PrivateAssets="all" />
     <ProjectReference Include="..\..\src\Soulmate.Core\Soulmate.Core.csproj" Private="false" ExcludeAssets="runtime" PrivateAssets="all" />
   </ItemGroup>
