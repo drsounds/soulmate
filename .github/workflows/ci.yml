@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - '**'
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      # Deno, the built-in extensions of VSCodium, and NSIS, which the scripts verify and which are not in the repository.
+      - uses: actions/cache@v4
+        with:
+          path: tools
+          key: tools-${{ hashFiles('build/*.ps1') }}
+      - name: Get Deno, the extensions of VSCodium, and NSIS
+        run: ./build/get-tools.ps1
+      - name: Build solution
+        run: dotnet build Soulmate.slnx --configuration Release
+      - name: Test
+        run: dotnet test tests/Soulmate.Tests --configuration Release --no-build
+      - name: Make the installer
+        run: ./build/publish.ps1
+      - name: Test the installer
+        run: ./build/test-installer.ps1 -Setup (Get-Item artifacts/Soulmate-*-setup.exe).FullName -Folder "$env:RUNNER_TEMP"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: artifacts/Soulmate-*-setup.exe
+          if-no-files-found: error
+
+  # The tests of the windows run beside the build, because they are the slowest.
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/cache@v4
+        with:
+          path: tools
+          key: tools-${{ hashFiles('build/*.ps1') }}
+      - name: Get Deno, the extensions of VSCodium, and NSIS
+        run: ./build/get-tools.ps1
+      - name: Test the windows
+        run: dotnet test tests/Soulmate.UITests --configuration Release
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: artifacts/screens/*.png
+
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [build, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # The full history, to find the previous version for the release notes.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer
+          path: artifacts
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          setup=$(basename artifacts/Soulmate-*-setup.exe -setup.exe)
+          tag="v${setup#Soulmate-}"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "Release $tag already exists."
+            exit 0
+          fi
+          # The first release has no previous one.
+          previous=$(git describe --tags --abbrev=0 --exclude "$tag" 2> /dev/null || true)
+          gh release create "$tag" artifacts/*-setup.exe \
+            --target "$GITHUB_SHA" \
+            --title "Soulmate ${tag#v}" \
+            --generate-notes \
+            ${previous:+--notes-start-tag "$previous"}

@@ -1,0 +1,28 @@
+{
+  "metadata": [
+    {
+      "src": [
+        {
+          "files": ["src/Soulmate.Core/Soulmate.Core.csproj"]
+        }
+      ],
+      "dest": "api"
+    }
+  ],
+  "build": {
+    "content": [
+      {
+        "files": ["README.md", "THIRD-PARTY-NOTICES.md", "docs/*.md", "toc.yml", "api/**.yml", "api/index.md"]
+      }
+    ],
+    "resource": [
+      {
+        "files": ["index.html", "docs/*.png", "LICENSE"]
+      }
+    ],
+    "globalMetadata": {
+      "_appTitle": "Soulmate"
+    },
+    "dest": "_site"
+  }
+}
