@@ -10,7 +10,7 @@ file, and those of a folder in `.vscode/settings.json`. The later ones win. Comm
 | Editor | `editor.fontFamily`, `fontSize`, `tabSize`, `insertSpaces`, `detectIndentation`, `wordWrap`, `lineNumbers`, `renderWhitespace`, `renderLineHighlight`, `rulers`, `folding`, `guides.indentation`, `cursorWidth`, `autoIndent`, `autoClosingBrackets`, `quickSuggestions`, `hover.enabled`, `formatOnSave`, `tokenColorCustomizations` |
 | Files | `files.associations`, `autoSave`, `autoSaveDelay`, `encoding`, `eol`, `exclude`, `insertFinalNewline`, `trimTrailingWhitespace` |
 | Search | `search.exclude` |
-| Workbench | `workbench.colorTheme`, `workbench.colorCustomizations` |
+| Workbench | `workbench.colorTheme`, `workbench.colorCustomizations`, `workbench.sideBar.location` |
 
 Blocks for a language, such as `"[python]": { ... }`, work too. The `when` conditions in `files.exclude` do not.
 

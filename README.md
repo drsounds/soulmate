@@ -28,11 +28,14 @@ and blue theme of Office 2003. It is a native Windows Forms application for .NET
   every command.
 - **Real toolbars and panes.** Toolbars can be moved and customized, and panes can be docked. There are eleven looks in
   *View > Theme*, from Office 2003 and Visual Studio 2005 to Office 2010 and Windows 7.
+- **Two side bars.** Panels are at the left and right as in VS Code. The side bars can be hidden and flipped, and each panel can be
+  dragged to another place.
 - **Tasks.** Runs the tasks of `tasks.json` and the scripts of `package.json`, and lists the errors of TypeScript, MSBuild, GCC,
   ESLint, Rust, and Go in the Problems pane.
 - **Search.** Finds text in all files, with regular expressions, and leaves out what `.gitignore` names.
 - **Extensions.** Runs a [part of the extensions](docs/extensions.md) for VS Code in Deno, and installs them from
   [Open VSX](https://open-vsx.org).
+- **Plugins.** [Plugins for .NET](docs/plugins.md) add panels, commands, and toolbars to the window.
 
 ### What it does not do yet
 
@@ -92,6 +95,7 @@ The shortcuts are those of VS Code. The most useful ones:
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> | Run the build task |
 | <kbd>Ctrl</kbd>+<kbd>F5</kbd> | Run without debugging |
 | <kbd>Ctrl</kbd>+<kbd>K</kbd> <kbd>Ctrl</kbd>+<kbd>T</kbd> | Choose a color theme |
+| <kbd>Ctrl</kbd>+<kbd>B</kbd> / <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>B</kbd> | Show or hide the primary / secondary side bar |
 
 *Tools > Keyboard Shortcuts* opens `keybindings.json`, which has the format of VS Code.
 
@@ -117,6 +121,18 @@ The shortcuts are those of VS Code. The most useful ones:
 can do, so only install those that you trust. [Extensions](docs/extensions.md) explains which parts of the API of VS Code work, and
 how to limit what extensions may do.
 
+## Side bars
+
+The primary side bar has the Explorer, Search, and Extensions, and the secondary one the Outline of the file.
+
+- *View > Flip Left and Right Side Bars* swaps them with everything in them. It changes `workbench.sideBar.location`.
+- *View > Move Panel* moves one panel to the left, right, or bottom. Panels can also be dragged by their tab or caption.
+
+## Plugins
+
+*Tools > Open Plugins Folder* shows where plugins go, and *Tools > Preferences* turns them on and off. They are .dll files that run with
+your rights, so only use those that you trust. [Plugins](docs/plugins.md) explains how to write one.
+
 ## Build
 
 Windows and the [.NET 10 SDK](https://dotnet.microsoft.com/download) are needed. The first script downloads Deno, the
@@ -136,6 +152,7 @@ save screenshots to `artifacts/screens`. `./build/publish.ps1` makes the install
 | --- | --- |
 | `src/Soulmate.Core` | Workspaces, settings, themes, grammars, language servers, tasks, and extensions, without a user interface. |
 | `src/Soulmate` | The application, and the `vscode` module for extensions in `ExtensionHost`. |
+| `samples` | An example of a plugin. |
 | `tests` | The tests of the core and of the windows. |
 | `build` | The scripts that get the tools and make the installer. |
 | `docs` | More documentation, and the screenshots. |

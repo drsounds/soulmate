@@ -272,6 +272,83 @@ public class WindowTests
     }
 
     [Fact]
+    public void FlipsHidesAndMovesPanels()
+    {
+        using TestFolder folder = CreateSample();
+        Harness.Run(folder.Path, async frame =>
+        {
+            EditorDocument document = frame.OpenFile(Path.Combine(folder.Path, "src", "greet.ts"))!;
+            await Harness.Until(() => frame.Outline.Tree.Nodes.Cast<TreeNode>().Any(node => node.Text == "Person"), "the outline");
+            Assert.Equal((DockStyle.Left, DockStyle.Right), (frame.Explorer.DockSide, frame.Outline.DockSide));
+            frame.ShowPanel(frame.Search);
+            int width = frame.Search.Width;
+            (await Harness.Capture(frame, "panels")).Dispose();
+
+            frame.ExecuteCommand(IdeCommand.FlipSideBars);
+            Assert.Equal((DockStyle.Right, DockStyle.Left, DockStyle.Bottom), (frame.Explorer.DockSide, frame.Outline.DockSide, frame.ProblemList.DockSide));
+            Assert.Equal(["Explorer", "Search", "Extensions"], frame.Explorer.TabbedPanes.Select(pane => pane.Name));
+            Assert.True(frame.Search.Visible);
+            Assert.Equal(width, frame.Search.Width);
+            Assert.Equal("right", Jsonc.ReadObject(frame.Ide.Paths.SettingsFile).GetString("workbench.sideBar.location"));
+            (await Harness.Capture(frame, "panels-flipped")).Dispose();
+
+            // Ctrl+B hides the primary side bar, wherever it is, and one panel brings back all.
+            Assert.True(frame.HandleKey(Keys.Control | Keys.B));
+            await Harness.Until(() => !frame.IsSideBarVisible(SideBar.Primary), "the side bar to hide");
+            Assert.True(frame.IsSideBarVisible(SideBar.Secondary));
+            frame.ShowPanel(frame.Explorer);
+            Assert.True(frame.Search.IsPaneVisible && frame.ExtensionList.IsPaneVisible && frame.Explorer.Visible);
+
+            frame.MovePanel(frame.Search, DockStyle.Left);
+            Assert.Equal(["Outline", "Search"], frame.Search.TabbedPanes.Select(pane => pane.Name));
+            frame.MovePanel(frame.Search, DockStyle.Bottom);
+            Assert.Equal(DockStyle.Bottom, frame.Search.DockSide);
+            frame.ToggleSideBar(SideBar.Secondary);
+        });
+        Harness.Run(folder.Path, frame =>
+        {
+            Assert.Equal((DockStyle.Right, DockStyle.Left, DockStyle.Bottom), (frame.Explorer.DockSide, frame.Outline.DockSide, frame.Search.DockSide));
+            Assert.False(frame.IsSideBarVisible(SideBar.Secondary));
+            frame.ToggleSideBar(SideBar.Secondary);
+            Assert.True(frame.Outline.IsPaneVisible);
+            frame.FlipSideBars();
+            Assert.Equal((DockStyle.Left, DockStyle.Right), (frame.Explorer.DockSide, frame.Outline.DockSide));
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public void LoadsAPlugin()
+    {
+        using TestFolder folder = CreateSample();
+        string plugins = Path.Combine(folder.Data, "Plugins");
+        Directory.CreateDirectory(plugins);
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Soulmate.Statistics.dll"), Path.Combine(plugins, "Soulmate.Statistics.dll"));
+        // A folder with a broken plugin does not stop the application.
+        folder.Write("../data/Plugins/Broken/Broken.dll", "nothing");
+        Harness.Run(folder.Path, async frame =>
+        {
+            WFCPlugin plugin = Assert.Single(frame.App.Plugins.All);
+            Assert.Null(plugin.Error);
+            Assert.Single(frame.App.Plugins.LoadErrors);
+            WFCDockablePane pane = Assert.Single(frame.Panes, pane => pane.Text == "Statistics");
+            Assert.Equal(["Outline", "soulmate.samples.statistics"], pane.TabbedPanes.Select(item => item.Name));
+            frame.OpenFile(Path.Combine(folder.Path, "README.md"));
+            frame.ShowPanel(pane);
+            Assert.Contains("Lines: 4", pane.Controls[0].Text);
+            (await Harness.Capture(frame, "plugin")).Dispose();
+
+            frame.MovePanel(pane, DockStyle.Left);
+            Assert.True(frame.App.Plugins.SetEnabled(plugin, false));
+            Assert.DoesNotContain(frame.Panes, pane => pane.Text == "Statistics");
+            // A panel that is not there at the moment flips too.
+            frame.FlipSideBars();
+            Assert.True(frame.App.Plugins.SetEnabled(plugin, true));
+            Assert.Equal(DockStyle.Right, Assert.Single(frame.Panes, pane => pane.Text == "Statistics").DockSide);
+        });
+    }
+
+    [Fact]
     public void RemembersTheSession()
     {
         using TestFolder folder = CreateSample();

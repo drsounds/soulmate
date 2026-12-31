@@ -54,15 +54,25 @@ public sealed class SoulmateApp : WFCApp
         ProfileDirectory = Path.Combine(paths.UserData, "Layout");
     }
 
-    public override bool InitInstance() => true;
+    public override bool InitInstance()
+    {
+        Plugins.Directories.Add(Path.Combine(AppContext.BaseDirectory, "Plugins"));
+        Plugins.Directories.Add(paths.Plugins);
+        Plugins.LoadPlugins();
+        return true;
+    }
 
     protected override WFCFrame CreateFrame() => new MainFrame(new Ide(paths), commandLine) { App = this };
 
     /// <summary>Creates the main window behind all others and almost transparent, for tests.</summary>
-    public MainFrame CreateHiddenFrame() => new(new Ide(paths), commandLine)
+    public MainFrame CreateHiddenFrame()
     {
-        App = this, ShowInactive = true, ShowInTaskbar = false, StartPosition = FormStartPosition.Manual, Location = new Point(40, 40), Opacity = 0.01
-    };
+        InitInstance();
+        return new(new Ide(paths), commandLine)
+        {
+            App = this, ShowInactive = true, ShowInTaskbar = false, StartPosition = FormStartPosition.Manual, Location = new Point(40, 40), Opacity = 0.01
+        };
+    }
 }
 
 internal static class Program

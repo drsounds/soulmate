@@ -1,4 +1,5 @@
 <Solution>
+  <Project Path="samples/Soulmate.Statistics/Soulmate.Statistics.csproj" />
   <Project Path="src/Soulmate.Core/Soulmate.Core.csproj" />
   <Project Path="src/Soulmate/Soulmate.csproj" />
   <Project Path="tests/Soulmate.Tests/Soulmate.Tests.csproj" />

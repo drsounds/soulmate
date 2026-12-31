@@ -49,6 +49,7 @@ public sealed class SettingsService(string userFile)
             "files.exclude": { "**/.git": true, "**/.svn": true, "**/.hg": true, "**/.DS_Store": true, "**/Thumbs.db": true },
             "search.exclude": { "**/node_modules": true, "**/bower_components": true, "**/*.code-search": true },
             "workbench.colorTheme": "",
+            "workbench.sideBar.location": "left",
             "workbench.colorCustomizations": {},
             "editor.tokenColorCustomizations": {},
             "soulmate.officeTheme": "Office 2003 Blue",

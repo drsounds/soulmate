@@ -4,5 +4,7 @@
   href: docs/settings.md
 - name: Extensions
   href: docs/extensions.md
+- name: Plugins
+  href: docs/plugins.md
 - name: API reference
   href: api/

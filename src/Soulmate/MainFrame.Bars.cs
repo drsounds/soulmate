@@ -82,7 +82,8 @@ public sealed partial class MainFrame
         ToolStripMenuItem zoom = new("&Zoom");
         Fill(zoom, [IdeCommand.ZoomIn, IdeCommand.ZoomOut, IdeCommand.ZoomReset]);
         Menu("&View", (IdeCommand.CommandPalette, "&Command Palette..."), null, (IdeCommand.ViewExplorer, "&Explorer"), (IdeCommand.ViewSearch, "&Search"),
-            (IdeCommand.ViewExtensions, "E&xtensions"), (IdeCommand.ViewProblems, "&Problems"), (IdeCommand.ViewOutput, "&Output"), null,
+            (IdeCommand.ViewExtensions, "E&xtensions"), (IdeCommand.ViewProblems, "&Problems"), (IdeCommand.ViewOutput, "&Output"), (IdeCommand.ViewOutline, "Outli&ne"), null,
+            (IdeCommand.PrimarySideBar, "Primary Side B&ar"), (IdeCommand.SecondarySideBar, "Secondar&y Side Bar"), (IdeCommand.FlipSideBars, "Fl&ip Left and Right Side Bars"), (IdeCommand.MovePanel, "&Move Panel..."), null,
             (WFCCommand.ViewToolBars, "Too&lbars"), (WFCCommand.ViewStatusBar, "Status &Bar"), theme, null,
             (IdeCommand.WordWrap, "&Word Wrap"), (IdeCommand.Whitespace, "&Render Whitespace"), zoom, folding);
         Fill(theme, [null, (IdeCommand.SelectColorTheme, "VS Code &Color Theme..."), (IdeCommand.TintToolbars, "&Tint with Color Theme"), (IdeCommand.ThemedFrame, "Styled Title &Bar and Borders"), (WFCCommand.ViewSkin, "C&olors...")]);
@@ -96,7 +97,7 @@ public sealed partial class MainFrame
             (IdeCommand.OpenTerminal, "Open E&xternal Terminal"));
 
         Menu("&Tools", (IdeCommand.ViewExtensions, "&Extensions"), (IdeCommand.InstallVsix, "&Install from VSIX..."), (IdeCommand.ShowRecommendations, "Show &Recommended Extensions"),
-            (IdeCommand.RestartExtensions, "Restart Extension &Host"), null, (IdeCommand.CustomizeToolbars, "&Customize Toolbars..."), null,
+            (IdeCommand.RestartExtensions, "Restart Extension &Host"), (IdeCommand.OpenPlugins, "Open &Plugins Folder"), null, (IdeCommand.CustomizeToolbars, "&Customize Toolbars..."), null,
             (IdeCommand.OpenSettings, "User &Settings"), (IdeCommand.OpenWorkspaceSettings, "&Workspace Settings"), (IdeCommand.OpenKeybindings, "&Keyboard Shortcuts"), (IdeCommand.OpenSnippets, "S&nippets"));
 
         Menu("&Help", (IdeCommand.Documentation, "&Documentation"), (IdeCommand.ReportIssue, "&Report Issue"), null, (WFCCommand.AppAbout, "&About Soulmate"));

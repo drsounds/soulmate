@@ -12,9 +12,10 @@ public enum IdeCommand
     MoveLineUp, MoveLineDown, AddNextOccurrence, Indent, Outdent, FormatDocument, TriggerSuggest, Rename, InsertSnippet,
     CommandPalette = 80, ViewExplorer, ViewSearch, ViewProblems, ViewOutput, ViewExtensions, WordWrap, Whitespace, ZoomIn, ZoomOut, ZoomReset,
     FoldAll, UnfoldAll, ToggleFold, CustomizeToolbars, TintToolbars, ThemedFrame, ChangeLanguage, NextEditor, PreviousEditor,
+    ViewOutline, PrimarySideBar, SecondarySideBar, FlipSideBars, MovePanel,
     GoToFile = 120, GoToSymbol, GoToLine, GoToDefinition, FindReferences, GoBack, GoForward, NextProblem, PreviousProblem, ShowHover,
     RunWithoutDebugging = 150, RunTask, RunBuildTask, RunTestTask, TerminateTask, OpenTasks, OpenLaunch, OpenTerminal,
-    InstallVsix = 180, RestartExtensions, ShowRecommendations,
+    InstallVsix = 180, RestartExtensions, ShowRecommendations, OpenPlugins,
     Documentation = 200, ReportIssue,
     StatusPosition = 220, StatusIndentation, StatusEncoding, StatusEol, StatusLanguage, StatusProblems
 }
@@ -82,6 +83,11 @@ public static class CommandTable
         new(IdeCommand.ViewProblems, "workbench.actions.view.problems", "View", "Problems", "ctrl+shift+m", "problems"),
         new(IdeCommand.ViewOutput, "workbench.action.output.toggleOutput", "View", "Output", "ctrl+shift+u", "output"),
         new(IdeCommand.ViewExtensions, "workbench.view.extensions", "View", "Extensions", "ctrl+shift+x", "extensions"),
+        new(IdeCommand.ViewOutline, "outline.focus", "View", "Outline", null, "symbol"),
+        new(IdeCommand.PrimarySideBar, "workbench.action.toggleSidebarVisibility", "View", "Primary Side Bar", "ctrl+b"),
+        new(IdeCommand.SecondarySideBar, "workbench.action.toggleAuxiliaryBar", "View", "Secondary Side Bar", "ctrl+alt+b"),
+        new(IdeCommand.FlipSideBars, "workbench.action.toggleSidebarPosition", "View", "Flip Left and Right Side Bars"),
+        new(IdeCommand.MovePanel, "workbench.action.moveView", "View", "Move Panel..."),
         new(IdeCommand.WordWrap, "editor.action.toggleWordWrap", "View", "Word Wrap", "alt+z", "wrap"),
         new(IdeCommand.Whitespace, "editor.action.toggleRenderWhitespace", "View", "Render Whitespace", null, "whitespace"),
         new(IdeCommand.ZoomIn, "editor.action.fontZoomIn", "View", "Zoom In", "ctrl+="),
@@ -122,6 +128,7 @@ public static class CommandTable
         new(IdeCommand.InstallVsix, "workbench.extensions.action.installVSIX", "Extensions", "Install from VSIX..."),
         new(IdeCommand.RestartExtensions, "workbench.action.restartExtensionHost", "Extensions", "Restart Extension Host"),
         new(IdeCommand.ShowRecommendations, "workbench.extensions.action.showRecommendedExtensions", "Extensions", "Show Recommended Extensions"),
+        new(IdeCommand.OpenPlugins, "soulmate.openPluginsFolder", "Extensions", "Open Plugins Folder"),
         new(IdeCommand.Documentation, "workbench.action.openDocumentationUrl", "Help", "Documentation"),
         new(IdeCommand.ReportIssue, "workbench.action.openIssueReporter", "Help", "Report Issue"),
         new(WFCCommand.AppAbout, "workbench.action.showAboutDialog", "Help", "About Soulmate")
