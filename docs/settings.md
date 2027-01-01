@@ -1,7 +1,8 @@
 # Settings
 
-Settings have the names of VS Code. Those of the user are in *Tools > Settings*, those of a workspace in the `.code-workspace`
-file, and those of a folder in `.vscode/settings.json`. The later ones win. Comments and trailing commas are allowed.
+Settings have the names of VS Code. *Tools > User Settings* edits those of the user; *Tools > Project Settings* edits a folder's
+`.vscode` files. Workspace settings are in the `.code-workspace` file, and folder settings are in `.vscode/settings.json`.
+The later ones win. Comments and trailing commas are allowed. The JSON files can also be opened from the Tools menu.
 
 ## Settings of VS Code
 
@@ -21,6 +22,7 @@ Blocks for a language, such as `"[python]": { ... }`, work too. The `when` condi
 | `soulmate.officeTheme` | The Office theme of the toolbars, as in *View > Theme*. |
 | `soulmate.tintToolbars` | Whether the color theme tints the toolbars and borders. |
 | `soulmate.themedFrame` | Whether the border of the window has the Office theme. |
+| `soulmate.themedDialogs` | Whether the styled frame is also applied to dialogs, when the styled frame is enabled (colored title bars require Windows 11). |
 | `soulmate.useVSCodiumExtensions` | Whether themes and grammars are also taken from an installed VSCodium. |
 | `soulmate.extensionHost.enabled` | Whether extensions run. |
 | `soulmate.extensionHost.permissions` * | The [permissions of Deno](https://docs.deno.com/runtime/fundamentals/security/) for extensions. |

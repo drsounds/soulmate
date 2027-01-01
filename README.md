@@ -20,10 +20,12 @@ and blue theme of Office 2003. It is a native Windows Forms application for .NET
 
 - **Workspaces of VS Code.** Opens files, folders, and `.code-workspace` files, and saves workspaces in the same format. Reads
   `settings.json`, `tasks.json`, `launch.json`, `extensions.json`, and snippets from `.vscode`.
+- **Projects and files.** *File > New* offers project and file templates. A project is a folder with a `.vscode` directory.
 - **Knows your code.** Completes, explains, formats, and renames with language servers, and goes to definitions and references.
   Those for TypeScript, JavaScript, JSON, CSS, and HTML are included, and others can be
   [configured](docs/settings.md#language-servers).
-- **Colors.** Uses the grammars and color themes of VS Code. A theme can also tint the toolbars and borders.
+- **Colors.** Uses the grammars and color themes of VS Code. *View > Theme > Appearance* selects, imports and edits color schemes
+  and styles, and can tint the toolbars and borders.
 - **Quick menu.** <kbd>Ctrl</kbd>+<kbd>P</kbd> finds files by a few letters, and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> finds
   every command.
 - **Real toolbars.** Toolbars can be moved and customized. There are eleven looks in
@@ -106,7 +108,8 @@ The shortcuts are those of VS Code. The most useful ones:
 
 ## Settings
 
-*Tools > User Settings* opens `settings.json`. Settings have the names of VS Code, and those of Soulmate begin with `soulmate.`:
+*Tools > User Settings* and *Project Settings* offer dialogs for the settings; the JSON files remain available from the Tools menu.
+Settings have the names of VS Code, and those of Soulmate begin with `soulmate.`:
 
 ```json
 {
@@ -122,7 +125,8 @@ The shortcuts are those of VS Code. The most useful ones:
 
 ## Extensions
 
-*View > Extensions* searches Open VSX, and *Tools > Install from VSIX* installs a file. Extensions can by default do everything that you
+*Tools > Manage Extensions and Plugins* manages both kinds of add-on. *View > Extensions* searches Open VSX, and
+*Tools > Install from VSIX* installs a file. Extensions can by default do everything that you
 can do, so only install those that you trust. [Extensions](docs/extensions.md) explains which parts of the API of VS Code work, and
 how to limit what extensions may do.
 

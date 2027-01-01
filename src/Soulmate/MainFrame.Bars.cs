@@ -49,7 +49,9 @@ public sealed partial class MainFrame
             SetMessageString(command, $"{info.Title.TrimEnd('.')} ({info.Id})", KeyText(info.Id) is { Length: > 0 } key ? $"{info.Title.TrimEnd('.')} ({key})" : info.Title.TrimEnd('.'));
         }
 
-        Menu("&File", (WFCCommand.FileNew, "&New File"), (IdeCommand.NewWindow, "New &Window"), null,
+        ToolStripMenuItem newMenu = new("&New");
+        Fill(newMenu, [(WFCCommand.FileNew, "&Text File"), (IdeCommand.NewFileDialog, "&File..."), (IdeCommand.NewProjectDialog, "&Project...")]);
+        Menu("&File", newMenu, (IdeCommand.NewWindow, "New &Window"), null,
             (IdeCommand.OpenFile, "&Open File..."), (IdeCommand.OpenFolder, "Open &Folder..."), (IdeCommand.OpenWorkspace, "Open Wor&kspace..."), recentMenu, null,
             (IdeCommand.AddFolder, "A&dd Folder to Workspace..."), (IdeCommand.SaveWorkspaceAs, "Save Current Works&pace As..."), null,
             (WFCCommand.FileSave, "&Save"), (WFCCommand.FileSaveAs, "Save &As..."), (IdeCommand.SaveAll, "Save A&ll"), null,
@@ -89,7 +91,7 @@ public sealed partial class MainFrame
             (IdeCommand.PrimarySideBar, "Primary Side B&ar"), (IdeCommand.SecondarySideBar, "Secondar&y Side Bar"), (IdeCommand.FlipSideBars, "Fl&ip Left and Right Side Bars"), moveTab, null,
             (WFCCommand.ViewToolBars, "Too&lbars"), (WFCCommand.ViewStatusBar, "Status &Bar"), theme, null,
             (IdeCommand.WordWrap, "&Word Wrap"), (IdeCommand.Whitespace, "&Render Whitespace"), zoom, folding);
-        Fill(theme, [null, (IdeCommand.SelectColorTheme, "VS Code &Color Theme..."), (IdeCommand.TintToolbars, "&Tint with Color Theme"), (IdeCommand.ThemedFrame, "Styled Title &Bar and Borders"), (WFCCommand.ViewSkin, "C&olors...")]);
+        Fill(theme, [null, (IdeCommand.AppearanceDialog, "&Appearance..."), (IdeCommand.SelectColorTheme, "VS Code &Color Theme..."), (IdeCommand.TintToolbars, "&Tint with Color Theme"), (IdeCommand.ThemedFrame, "Styled Title &Bar and Borders"), (WFCCommand.ViewSkin, "C&olors...")]);
 
         Menu("&Go", (IdeCommand.GoToFile, "Go to &File..."), (IdeCommand.GoToSymbol, "Go to &Symbol in Editor..."), (IdeCommand.GoToLine, "Go to &Line..."), null,
             (IdeCommand.GoToDefinition, "Go to &Definition"), (IdeCommand.FindReferences, "Find All &References"), null, (IdeCommand.GoBack, "&Back"), (IdeCommand.GoForward, "F&orward"), null,
@@ -99,9 +101,10 @@ public sealed partial class MainFrame
             (IdeCommand.RunBuildTask, "Run &Build Task"), (IdeCommand.RunTestTask, "Run T&est Task"), (IdeCommand.TerminateTask, "&Stop Running Tasks"), (IdeCommand.OpenTasks, "&Configure Tasks"), null,
             (IdeCommand.OpenTerminal, "Open E&xternal Terminal"));
 
-        Menu("&Tools", (IdeCommand.ViewExtensions, "&Extensions"), (IdeCommand.InstallVsix, "&Install from VSIX..."), (IdeCommand.ShowRecommendations, "Show &Recommended Extensions"),
+        Menu("&Tools", (IdeCommand.ManageExtensions, "&Manage Extensions and Plugins..."), (IdeCommand.ViewExtensions, "&Extensions"), (IdeCommand.InstallVsix, "&Install from VSIX..."), (IdeCommand.ShowRecommendations, "Show &Recommended Extensions"),
             (IdeCommand.RestartExtensions, "Restart Extension &Host"), null, (IdeCommand.ViewPlugins, "&Plugins"), (IdeCommand.OpenPlugins, "Open Plugins &Folder"), null, (IdeCommand.CustomizeToolbars, "&Customize Toolbars..."), null,
-            (IdeCommand.OpenSettings, "User &Settings"), (IdeCommand.OpenWorkspaceSettings, "&Workspace Settings"), (IdeCommand.OpenKeybindings, "&Keyboard Shortcuts"), (IdeCommand.OpenSnippets, "S&nippets"));
+            (IdeCommand.UserSettingsDialog, "User &Settings..."), (IdeCommand.ProjectSettingsDialog, "&Project Settings..."), (IdeCommand.OpenSettings, "User Settings &JSON"),
+            (IdeCommand.OpenWorkspaceSettings, "&Workspace Settings JSON"), (IdeCommand.OpenKeybindings, "&Keyboard Shortcuts"), (IdeCommand.OpenSnippets, "S&nippets"));
 
         Menu("&Help", (IdeCommand.Documentation, "&Documentation"), (IdeCommand.ReportIssue, "&Report Issue"), (IdeCommand.CheckForUpdates, "&Check for Updates..."), null, (WFCCommand.AppAbout, "&About Soulmate"));
         Controls.Add(menu);

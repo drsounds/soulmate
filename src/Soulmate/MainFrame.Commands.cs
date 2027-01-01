@@ -35,6 +35,8 @@ public sealed partial class MainFrame
         bool HasFolder() => Ide.Workspace.Folders.Count > 0;
 
         On(WFCCommand.FileNew, () => NewFile());
+        On(IdeCommand.NewFileDialog, ChooseNewFile);
+        OnAsync(IdeCommand.NewProjectDialog, ChooseNewProjectAsync);
         On(WFCCommand.FileOpen, ChooseFile);
         On(IdeCommand.OpenFile, ChooseFile);
         On(IdeCommand.NewWindow, () => Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--new-window") { UseShellExecute = false }));
@@ -47,10 +49,22 @@ public sealed partial class MainFrame
             if (LeaveWorkspace())
                 await Ide.OpenAsync(Workspace.Empty());
         }, () => !Ide.Workspace.IsEmpty);
-        OnAsync(WFCCommand.FileSave, () => SaveAsync(ActiveTextDocument!), HasEditor);
-        On(WFCCommand.FileSaveAs, () => SaveAs(ActiveTextDocument!), HasEditor);
-        OnAsync(IdeCommand.SaveAll, SaveAllAsync, () => Ide.Documents.Any(document => document.IsModified));
-        On(WFCCommand.FileClose, CloseActiveTab, () => ActivePanelTab is not null || HasEditor());
+        OnAsync(WFCCommand.FileSave, async () =>
+        {
+            if (GetActiveDocument() is EditorDocument document)
+                await SaveAsync(document);
+            else if (GetActiveDocument() is { } custom && customDocuments.ContainsKey(custom))
+                SaveCustomDocument(custom);
+        }, () => GetActiveDocument() is not null);
+        On(WFCCommand.FileSaveAs, () =>
+        {
+            if (GetActiveDocument() is EditorDocument document)
+                SaveAs(document);
+            else if (GetActiveDocument() is { } custom && customDocuments.ContainsKey(custom))
+                SaveCustomDocument(custom, true);
+        }, () => GetActiveDocument() is not null);
+        OnAsync(IdeCommand.SaveAll, SaveAllAsync, () => Ide.Documents.Any(document => document.IsModified) || CustomDocuments.Any(document => document.IsModified));
+        On(WFCCommand.FileClose, CloseActiveTab, () => ActivePanelTab is not null || GetActiveDocument() is not null);
         On(IdeCommand.ClearRecent, () =>
         {
             recent.Clear();
@@ -68,6 +82,18 @@ public sealed partial class MainFrame
         }, () => !Ide.Workspace.IsEmpty);
         OnAsync(IdeCommand.OpenSnippets, ChooseSnippetsAsync);
         OnAsync(IdeCommand.SelectColorTheme, ChooseColorThemeAsync);
+        On(IdeCommand.UserSettingsDialog, () =>
+        {
+            if (SettingsDialogs.ShowUser(this))
+                Ide.ApplySettings();
+        });
+        On(IdeCommand.ProjectSettingsDialog, () =>
+        {
+            if (SettingsDialogs.ShowProject(this))
+                Ide.ApplySettings();
+        }, HasFolder);
+        On(IdeCommand.ManageExtensions, () => ExtensionsManagerDialog.ShowFor(this));
+        On(IdeCommand.AppearanceDialog, () => AppearanceDialog.Show(this));
 
         On(IdeCommand.SelectAll, () =>
         {
@@ -466,7 +492,8 @@ public sealed partial class MainFrame
             if (answer == DialogResult.Cancel || answer == DialogResult.Yes && !SaveWorkspaceAs())
                 return false;
         }
-        return CloseEditors([.. Documents]);
+        return CloseTabs([.. Docks.Layout.Items.Where(item => DockTab.Of(item)?.Control is EditorView
+            || customDocuments.Values.Any(entry => entry.View == DockTab.Of(item)?.Control))]);
     }
 
     private bool SaveWorkspaceAs()
@@ -601,6 +628,11 @@ public sealed partial class MainFrame
         foreach (EditorDocument document in Ide.Documents.Where(document => document.IsModified).ToArray())
         {
             if (!await SaveAsync(document))
+                return;
+        }
+        foreach (WFCDocument document in CustomDocuments.Where(document => document.IsModified).ToArray())
+        {
+            if (!SaveCustomDocument(document))
                 return;
         }
     }

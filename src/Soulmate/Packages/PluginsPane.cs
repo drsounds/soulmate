@@ -23,8 +23,9 @@ public sealed class PluginsPane : IdePane
     private readonly System.Windows.Forms.Timer timer = new() { Interval = 400 };
     private readonly ToolStripButton install, uninstall;
     private CancellationTokenSource? stop;
+    private TaskCompletionSource? operation;
     private View view;
-    private bool busy;
+    private bool busy, closing;
 
     public PluginsPane(MainFrame main) : base(main, "Plugins", "Plugins", "plugin")
     {
@@ -57,6 +58,8 @@ public sealed class PluginsPane : IdePane
 
     public int Count => list.Items.Count;
     public string Status => status.Text;
+    /// <summary>The current install or uninstall, including its final refresh, if any.</summary>
+    public Task PendingOperation => operation?.Task ?? Task.CompletedTask;
 
     private PackageService Service => Main.Packages;
     // A new one each time, because NuGet remembers what a folder contains.
@@ -84,12 +87,17 @@ public sealed class PluginsPane : IdePane
 
     public async Task RefreshAsync()
     {
+        if (closing)
+            return;
         stop?.Cancel();
-        CancellationToken cancellation = (stop = new()).Token;
+        using CancellationTokenSource source = new();
+        stop = source;
+        CancellationToken cancellation = source.Token;
         string text = search.Text.Trim();
-        PackageFeed feed = Feed;
+        PackageFeed? feed = null;
         try
         {
+            feed = Feed;
             Item[] items;
             string message;
             if (text.Length > 0 || view == View.Available)
@@ -114,7 +122,7 @@ public sealed class PluginsPane : IdePane
                     Service.Store.NeedsRestart(plugin.Id) ? "Start Soulmate again to use this version" : plugin.Id, true, false))];
                 message = items.Length == 0 ? "No plugins from NuGet are installed. Choose Available to find some." : $"{items.Length} installed";
             }
-            if (cancellation.IsCancellationRequested || IsDisposed)
+            if (cancellation.IsCancellationRequested || closing)
                 return;
             status.Text = message;
             list.BeginUpdate();
@@ -124,10 +132,15 @@ public sealed class PluginsPane : IdePane
         }
         catch (Exception exception) when (IsExpected(exception))
         {
-            if (!cancellation.IsCancellationRequested && !IsDisposed)
-                status.Text = $"{feed.Name} could not be read: {exception.Message}";
+            if (!cancellation.IsCancellationRequested && !closing)
+                status.Text = $"{feed?.Name ?? "The plugin feed"} could not be read: {exception.Message}";
         }
-        if (!IsDisposed)
+        finally
+        {
+            if (ReferenceEquals(stop, source))
+                stop = null;
+        }
+        if (!closing)
             UpdateButtons();
     }
 
@@ -151,8 +164,12 @@ public sealed class PluginsPane : IdePane
     /// <summary>Installs or updates a plugin, and starts it if it is new.</summary>
     public Task InstallAsync(string id) => RunAsync(async () =>
     {
-        PluginInstallation installation = await Service.Store.InstallAsync(Feed, id, text => Ide.Post(() => status.Text = text));
-        if (installation.AssemblyPath is null)
+        PluginInstallation installation = await Service.Store.InstallAsync(Feed, id, text => Ide.Post(() =>
+        {
+            if (!closing)
+                status.Text = text;
+        }));
+        if (installation.AssemblyPath is null || Main.IsDisposed || Main.Disposing)
             return $"{installation.Plugin.Title} {installation.Plugin.Version} will be there after the next start.";
         IReadOnlyList<WFCPlugin> plugins = Main.App.Plugins.Load(installation.AssemblyPath);
         if (plugins.FirstOrDefault(plugin => plugin.Error is not null) is { } failed)
@@ -180,26 +197,47 @@ public sealed class PluginsPane : IdePane
 
     private async Task RunAsync(Func<Task<string>> action)
     {
-        if (busy)
+        if (busy || closing)
             return;
         busy = true;
-        UpdateButtons();
-        string message;
+        TaskCompletionSource completed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        operation = completed;
         try
         {
-            message = await action();
+            UpdateButtons();
+            string message;
+            try
+            {
+                message = await action();
+            }
+            // The code of the plugin runs too, and can throw anything.
+            catch (Exception exception)
+            {
+                message = exception.Message;
+                Ide.Write("Plugins", exception.ToString());
+            }
+            if (!closing)
+            {
+                await RefreshAsync();
+                if (!closing)
+                    status.Text = message;
+            }
         }
-        // The code of the plugin runs too, and can throw anything.
-        catch (Exception exception)
+        finally
         {
-            message = exception.Message;
-            Ide.Write("Plugins", exception.ToString());
+            busy = false;
+            try
+            {
+                if (!closing)
+                    UpdateButtons();
+            }
+            finally
+            {
+                if (ReferenceEquals(operation, completed))
+                    operation = null;
+                completed.TrySetResult();
+            }
         }
-        busy = false;
-        if (IsDisposed)
-            return;
-        await RefreshAsync();
-        status.Text = message;
     }
 
     private void DrawItem(object? sender, DrawItemEventArgs e)
@@ -230,6 +268,7 @@ public sealed class PluginsPane : IdePane
     {
         if (disposing)
         {
+            closing = true;
             stop?.Cancel();
             timer.Dispose();
         }

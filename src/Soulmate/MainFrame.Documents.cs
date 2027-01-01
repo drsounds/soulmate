@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Drawing.Printing;
+using DrSounds.Soulmate.Core.Concept.Project;
 using DrSounds.WFC;
 using Soulmate.Core;
 
@@ -11,6 +13,26 @@ public sealed partial class MainFrame
     private const string FilePrefix = "file:", UntitledPrefix = "untitled:";
     private bool checkingFiles, travelling, closing;
     private DockItem? moving;
+    private readonly Dictionary<WFCDocument, (WFCView View, WFCDocTemplate Template)> customDocuments = [];
+    private readonly Dictionary<WFCDocument, DateTime> customFileTimes = [];
+
+    // WFC keeps this view in its hidden tab, while the actual view is hosted by the dock workspace.
+    private sealed class CustomViewProxy(WFCView view) : WFCView
+    {
+        public override bool OnCmdMsg(WFCCommandMessage message) => view.OnCmdMsg(message);
+        public override bool CanUndo => view.CanUndo;
+        public override bool CanRedo => view.CanRedo;
+        public override bool CanCut => view.CanCut;
+        public override bool CanCopy => view.CanCopy;
+        public override bool CanPaste => view.CanPaste;
+        public override bool CanPrint => view.CanPrint;
+        public override void Undo() => view.Undo();
+        public override void Redo() => view.Redo();
+        public override void Cut() => view.Cut();
+        public override void Copy() => view.Copy();
+        public override void Paste() => view.Paste();
+        public override PrintDocument? CreatePrintDocument() => view.CreatePrintDocument();
+    }
 
     /// <summary>The documents in the order of their tabs.</summary>
     private IEnumerable<EditorDocument> Documents => DocumentsOf(Docks.Layout.Items);
@@ -29,7 +51,7 @@ public sealed partial class MainFrame
     }
 
     /// <summary>Tells the base class which document commands are for.</summary>
-    private void Select(EditorDocument document)
+    private void Select(WFCDocument document)
     {
         if (tabs.TabPages.Cast<TabPage>().FirstOrDefault(page => page.Tag == document) is { } page)
             tabs.SelectedTab = page;
@@ -73,7 +95,10 @@ public sealed partial class MainFrame
     public EditorDocument? OpenFile(string path)
     {
         path = Path.GetFullPath(path);
-        EditorDocument? document = OpenDocument(path) as EditorDocument;
+        if (App.DocTemplates.FirstOrDefault(candidate => candidate != template &&
+            string.Equals(candidate.FileExtension, Path.GetExtension(path), StringComparison.OrdinalIgnoreCase)) is { } custom)
+            return OpenCustomFile(path, custom) as EditorDocument;
+        EditorDocument? document = OpenDocument(path, template) as EditorDocument;
         if (document is null)
             return null;
         Prepare(document);
@@ -82,6 +107,82 @@ public sealed partial class MainFrame
         Show(document);
         FocusEditor();
         return document;
+    }
+
+    /// <summary>Opens a file with its registered WFC template, or as text if none matches.</summary>
+    public WFCDocument? OpenAnyFile(string path)
+    {
+        path = Path.GetFullPath(path);
+        WFCDocTemplate? custom = App.DocTemplates.FirstOrDefault(candidate => candidate != template &&
+            string.Equals(candidate.FileExtension, Path.GetExtension(path), StringComparison.OrdinalIgnoreCase));
+        return custom is null ? OpenFile(path) : OpenCustomFile(path, custom);
+    }
+
+    private WFCDocument? OpenCustomFile(string path, WFCDocTemplate custom)
+    {
+        WFCDocument? document = OpenDocument(path, custom);
+        if (document is null)
+            return null;
+        if (document is EditorDocument editor)
+        {
+            Prepare(editor);
+            Show(editor);
+            FocusEditor();
+        }
+        else
+            DockCustomDocument(document, custom);
+        AddRecent(path);
+        return document;
+    }
+
+    /// <summary>Creates a file from a New dialog type, including a plugin's document/view pair.</summary>
+    public WFCDocument? NewFile(FileType type, string? name = null)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        if (type.Template is not { } custom)
+            return NewFile(type.CreateContent(name ?? type.DefaultFileName), type.LanguageId);
+        WFCDocument? document = NewDocument(custom);
+        if (document is not null)
+            DockCustomDocument(document, custom);
+        return document;
+    }
+
+    private void DockCustomDocument(WFCDocument document, WFCDocTemplate custom)
+    {
+        if (customDocuments.TryGetValue(document, out var existing))
+        {
+            if (Docks.Find(existing.View) is { } open)
+                Docks.Activate(open);
+            return;
+        }
+        TabPage page = tabs.TabPages.Cast<TabPage>().First(page => page.Tag == document);
+        WFCView view = page.Controls.OfType<WFCView>().First();
+        page.Controls.Remove(view);
+        page.Controls.Add(new CustomViewProxy(view) { Document = document, Dock = DockStyle.Fill });
+        customDocuments.Add(document, (view, custom));
+        if (document.FilePath is { } opened)
+            customFileTimes[document] = File.GetLastWriteTimeUtc(opened);
+        string name = document.FilePath is { } path ? FilePrefix + path : UntitledPrefix + document.Title;
+        if (Docks.Layout.Find(name) is { Content: not null })
+            name += $"#{Guid.NewGuid():N}";
+        Image image = custom.Icon.ToBitmap();
+        DockItem item = Docks.Layout.Add(name, new DockTab(view, () => document.Title + (document.IsModified ? "*" : ""),
+            image, () => document.FilePath, () => view.Focus()), DockPlace.Main);
+        EventHandler changed = (_, _) => Docks.TitlesChanged();
+        document.ModifiedChanged += changed;
+        page.Disposed += (_, _) =>
+        {
+            document.ModifiedChanged -= changed;
+            customDocuments.Remove(document);
+            customFileTimes.Remove(document);
+            if (Docks.Find(view) is { } closed)
+                Docks.Layout.Remove(closed);
+            view.Document = null;
+            view.Dispose();
+            image.Dispose();
+            Docks.Update();
+        };
+        Docks.Activate(item);
     }
 
     public EditorDocument? OpenLocation(string path, TextRange? range)
@@ -233,6 +334,85 @@ public sealed partial class MainFrame
             Save(document, document.FilePath!);
     }
 
+    /// <summary>The plugin documents currently open in this frame.</summary>
+    public IReadOnlyCollection<WFCDocument> CustomDocuments => customDocuments.Keys.ToArray();
+
+    /// <summary>Saves a plugin document; prompts for a path when necessary.</summary>
+    public bool SaveCustomDocument(WFCDocument document, bool saveAs = false)
+    {
+        if (!customDocuments.TryGetValue(document, out var entry))
+            throw new ArgumentException("The document is not a custom document of this window.", nameof(document));
+        string? path = saveAs ? null : document.FilePath;
+        if (path is null)
+        {
+            using SaveFileDialog dialog = new()
+            {
+                Filter = entry.Template.FileFilter + "|All files (*.*)|*.*",
+                DefaultExt = entry.Template.FileExtension.TrimStart('.'), AddExtension = true,
+                FileName = document.FilePath is null ? document.Title : Path.GetFileName(document.FilePath)
+            };
+            if (dialog.ShowDialog(this) != DialogResult.OK)
+                return false;
+            path = dialog.FileName;
+        }
+        return SaveCustomDocument(document, path);
+    }
+
+    /// <summary>Saves a plugin document to a specified path.</summary>
+    public bool SaveCustomDocument(WFCDocument document, string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        if (!customDocuments.TryGetValue(document, out var entry))
+            throw new ArgumentException("The document is not a custom document of this window.", nameof(document));
+        path = Path.GetFullPath(path);
+        if (tabs.TabPages.Cast<TabPage>().Select(page => page.Tag).OfType<WFCDocument>()
+            .Any(other => other != document && other.FilePath is { } otherPath && Workspace.PathEquals(path, otherPath)))
+        {
+            MessageBox.Show(this, "That file is already open in another tab.", "Soulmate", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return false;
+        }
+        try
+        {
+            if (Workspace.PathEquals(path, document.FilePath) && File.Exists(path)
+                && customFileTimes.TryGetValue(document, out DateTime known) && File.GetLastWriteTimeUtc(path) != known
+                && MessageBox.Show(this, $"{document.Title} has been changed by another program. Overwrite it?", "Soulmate",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                return false;
+            entry.Template.SaveDocument(document, path);
+            customFileTimes[document] = File.GetLastWriteTimeUtc(path);
+            if (Docks.Find(entry.View) is { } item)
+                item.Name = FilePrefix + Path.GetFullPath(path);
+            Docks.TitlesChanged();
+            AddRecent(path);
+            return true;
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(this, exception.Message, "Document error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return false;
+        }
+    }
+
+    /// <summary>Confirms unsaved plugin documents without closing any of them.</summary>
+    public bool ConfirmCustomDocuments(IEnumerable<WFCDocument> documents, out WFCDocument[] discarded)
+    {
+        List<WFCDocument> discard = [];
+        discarded = [];
+        foreach (WFCDocument document in documents.Where(document => document.IsModified).ToArray())
+        {
+            if (customDocuments.TryGetValue(document, out var entry) && Docks.Find(entry.View) is { } item)
+                Docks.Activate(item);
+            DialogResult answer = MessageBox.Show(this, $"Do you want to save the changes to {document.Title}?", "Soulmate",
+                MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning);
+            if (answer == DialogResult.No)
+                discard.Add(document);
+            else if (answer != DialogResult.Yes || !SaveCustomDocument(document))
+                return false;
+        }
+        discarded = [.. discard];
+        return true;
+    }
+
     private void DocumentSaved(EditorDocument document, string? oldKey)
     {
         if (oldKey is not null)
@@ -330,9 +510,16 @@ public sealed partial class MainFrame
     public bool CloseTabs(IReadOnlyList<DockItem> items)
     {
         EditorDocument[] documents = [.. DocumentsOf(items)];
-        DockItem[] panels = [.. items.Where(item => DockTab.Of(item)?.Control is not EditorView)];
+        WFCDocument[] custom = [.. customDocuments.Where(entry => items.Any(item => DockTab.Of(item)?.Control == entry.Value.View)).Select(entry => entry.Key)];
+        DockItem[] panels = [.. items.Where(item => DockTab.Of(item)?.Control is not EditorView && !customDocuments.Values.Any(entry => entry.View == DockTab.Of(item)?.Control))];
+        if (!ConfirmCustomDocuments(custom, out WFCDocument[] discarded))
+            return false;
         if (documents.Length > 0 && !CloseEditors(documents))
             return false;
+        foreach (WFCDocument document in discarded)
+            document.SetModified(false);
+        foreach (WFCDocument document in custom)
+            CloseDocument(document);
         bool focused = panels.Contains(Docks.ActiveItem);
         Array.ForEach(panels, Docks.Layout.Close);
         Docks.Update();
@@ -346,10 +533,12 @@ public sealed partial class MainFrame
 
     private void CloseActiveTab()
     {
-        if (ActivePanelTab is { } item)
+        if (ActiveTab is { } active && customDocuments.Values.Any(entry => entry.View == DockTab.Of(active)?.Control))
+            CloseTabs([active]);
+        else if (ActivePanelTab is { } item)
             CloseTabs([item]);
-        else
-            CloseEditor(ActiveTextDocument!);
+        else if (ActiveTextDocument is { } document)
+            CloseEditor(document);
     }
 
     private void ShowTabMenu(DockItem chosen, Point location)

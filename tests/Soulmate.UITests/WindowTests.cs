@@ -64,6 +64,95 @@ public class WindowTests
     }
 
     [Fact]
+    public void OffersNewProjectAndFileCommands()
+    {
+        using TestFolder folder = CreateSample();
+        Harness.Run(folder.Path, frame =>
+        {
+            ToolStripMenuItem file = frame.MainMenuStrip!.Items.OfType<ToolStripMenuItem>().Single(item => item.Text == "&File");
+            ToolStripMenuItem newMenu = file.DropDownItems.OfType<ToolStripMenuItem>().Single(item => item.Text == "&New");
+            string[] entries = [.. newMenu.DropDownItems.OfType<ToolStripMenuItem>().Select(item => item.Text)];
+            Assert.Contains("&Text File", entries);
+            Assert.Contains("&File...", entries);
+            Assert.Contains("&Project...", entries);
+            Assert.NotNull(CommandTable.Find("soulmate.newProject"));
+            Assert.NotNull(CommandTable.Find("soulmate.newFile"));
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public void CreatesAFileFromTheNewFileDialog()
+    {
+        using TestFolder folder = CreateSample();
+        Harness.Run(folder.Path, frame =>
+        {
+            using System.Windows.Forms.Timer timer = new() { Interval = 100 };
+            Exception? error = null;
+            timer.Tick += (_, _) =>
+            {
+                if (Application.OpenForms.Cast<Form>().FirstOrDefault(form => form.Text == "New File") is not { } dialog)
+                    return;
+                timer.Stop();
+                try
+                {
+                    Assert.NotEmpty(((ListView)dialog.Controls.Find("TemplateChoices", true).Single()).SelectedItems.Cast<ListViewItem>());
+                    ((TextBox)dialog.Controls.Find("ItemName", true).Single()).Text = "Generated.txt";
+                    ((TextBox)dialog.Controls.Find("ItemLocation", true).Single()).Text = folder.Path;
+                    ((Button)dialog.Controls.Find("CreateItem", true).Single()).PerformClick();
+                }
+                catch (Exception exception)
+                {
+                    error = exception;
+                    dialog.Close();
+                }
+            };
+            timer.Start();
+            Assert.True(frame.ExecuteCommand(IdeCommand.NewFileDialog));
+            Assert.Null(error);
+            Assert.True(File.Exists(Path.Combine(folder.Path, "Generated.txt")));
+            Assert.Equal("Generated.txt", frame.ActiveTextDocument?.Title);
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public void CreatesAProjectFromTheNewProjectDialog()
+    {
+        using TestFolder folder = CreateSample();
+        Harness.Run(folder.Path, async frame =>
+        {
+            using System.Windows.Forms.Timer timer = new() { Interval = 100 };
+            Exception? error = null;
+            timer.Tick += (_, _) =>
+            {
+                if (Application.OpenForms.Cast<Form>().FirstOrDefault(form => form.Text == "New Project") is not { } dialog)
+                    return;
+                timer.Stop();
+                try
+                {
+                    Assert.NotEmpty(((ListView)dialog.Controls.Find("TemplateChoices", true).Single()).SelectedItems.Cast<ListViewItem>());
+                    ((TextBox)dialog.Controls.Find("ItemName", true).Single()).Text = "CreatedProject";
+                    ((TextBox)dialog.Controls.Find("ItemLocation", true).Single()).Text = folder.Path;
+                    ((CheckBox)dialog.Controls.Find("OpenInNewWindow", true).Single()).Checked = false;
+                    ((Button)dialog.Controls.Find("CreateItem", true).Single()).PerformClick();
+                }
+                catch (Exception exception)
+                {
+                    error = exception;
+                    dialog.Close();
+                }
+            };
+            timer.Start();
+            Assert.True(frame.ExecuteCommand(IdeCommand.NewProjectDialog));
+            Assert.Null(error);
+            string path = Path.Combine(folder.Path, "CreatedProject");
+            await Harness.Until(() => frame.Ide.Workspace.Folders.Any(item => item.Path == path), "the new project");
+            Assert.True(File.Exists(Path.Combine(path, ".vscode", "settings.json")));
+        });
+    }
+
+    [Fact]
     public void SelectsTheUpdatedWfcVisualThemes()
     {
         using TestFolder folder = CreateSample();

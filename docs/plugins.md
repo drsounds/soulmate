@@ -60,6 +60,20 @@ namespace DrSounds.Soulmate.App.DrSounds.Statistics.Feature.Panel
 
 A plugin can also register any `WFCFeature` of [WFC](https://github.com/drsounds/wfc), for example to add a toolbar.
 
+### Project and file types
+
+The `DrSounds.Soulmate.Core.Concept.Project` namespace contains `DocType`, `ProjectType`, `FileType`, and `ProjectConcept`.
+A project type supplies its title, description, icon, category, default name, and a function that creates a map of relative file
+paths to contents. A file type can supply text and a language ID, or a WFC document template whose `WFCDocument` and `WFCView`
+implement a custom editor. Derive from the types to customize content creation.
+
+During plugin activation, obtain the concept with `context.App.Concepts.GetFirst<ProjectConcept>()` and call
+`concept.Register(context, type)` for each project or file type. These overloads remove contributions when the plugin is
+deactivated. A file type with a WFC template also registers that template. The types appear under *File > New*.
+
+Plugins can also call `AppearanceVisualStyles.Register(context, name, create)` to offer a `WFCVisualManager` in the appearance
+dialog. Its registration is removed when the plugin is deactivated.
+
 ### Names
 
 The package on NuGet, its main .dll file, and its namespace have the same name. Soulmate only finds and installs packages that follow
