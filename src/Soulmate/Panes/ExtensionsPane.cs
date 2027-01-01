@@ -21,6 +21,8 @@ public sealed class ExtensionsPane : IdePane
     private readonly ToolStripButton install, uninstall;
     private CancellationTokenSource? stop;
     private bool busy;
+    private bool closing;
+    private int operations;
 
     public ExtensionsPane(MainFrame main) : base(main, "Extensions", "Extensions", "extensions")
     {
@@ -69,8 +71,13 @@ public sealed class ExtensionsPane : IdePane
 
     private async Task RefreshAsync()
     {
+        if (closing)
+            return;
         stop?.Cancel();
-        CancellationToken cancellation = (stop = new()).Token;
+        using CancellationTokenSource source = new();
+        stop = source;
+        CancellationToken cancellation = source.Token;
+        operations++;
         string text = search.Text.Trim();
         try
         {
@@ -94,9 +101,10 @@ public sealed class ExtensionsPane : IdePane
                 items = [.. found.Select(extension => new Item(extension.Id, extension.DisplayName, extension.Version, extension.Description,
                     $"{extension.Id} - {extension.Downloads:N0} downloads" + (extension.Rating is { } rating ? $" - {rating:0.0} of 5" : ""),
                     FindInstalled(extension.Id) is not null, FindInstalled(extension.Id) is not null))];
-                status.Text = items.Length == 0 ? "Nothing was found." : $"{items.Length} from {new Uri(Ide.Settings.GetString("soulmate.registry")).Host}";
+                if (!cancellation.IsCancellationRequested && !closing)
+                    status.Text = items.Length == 0 ? "Nothing was found." : $"{items.Length} from {new Uri(Ide.Settings.GetString("soulmate.registry")).Host}";
             }
-            if (cancellation.IsCancellationRequested || IsDisposed)
+            if (cancellation.IsCancellationRequested || closing)
                 return;
             list.BeginUpdate();
             list.Items.Clear();
@@ -105,10 +113,17 @@ public sealed class ExtensionsPane : IdePane
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or UriFormatException)
         {
-            if (!cancellation.IsCancellationRequested && !IsDisposed)
+            if (!cancellation.IsCancellationRequested && !closing)
                 status.Text = $"The registry could not be reached: {exception.Message}";
         }
-        UpdateButtons();
+        finally
+        {
+            if (ReferenceEquals(stop, source))
+                stop = null;
+            EndOperation();
+        }
+        if (!closing)
+            UpdateButtons();
     }
 
     private ExtensionInfo? FindInstalled(string id) =>
@@ -136,44 +151,63 @@ public sealed class ExtensionsPane : IdePane
             await InstallAsync(item.Id);
     }
 
-    public Task InstallAsync(string id) => RunAsync($"{id} is installed.", () => Registry.InstallAsync(id, Ide.Store, text => Ide.Post(() => status.Text = text)));
+    public Task InstallAsync(string id) => RunAsync($"{id} is installed.", () => Registry.InstallAsync(id, Ide.Store, text => Ide.Post(() =>
+    {
+        if (!closing)
+            status.Text = text;
+    })));
 
     public Task InstallFileAsync(string path) => RunAsync($"{Path.GetFileName(path)} is installed.", () => Task.Run(() => Ide.Store.Install(path)));
 
     private async Task UninstallSelectedAsync()
     {
-        if (list.SelectedItem is not Item { CanUninstall: true } item || MessageBox.Show(Main, $"Uninstall {item.Name}?", "Extensions",
+        if (busy || list.SelectedItem is not Item { CanUninstall: true } item || MessageBox.Show(Main, $"Uninstall {item.Name}?", "Extensions",
             MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK)
             return;
-        // Windows cannot delete files that Deno still uses.
-        if (Ide.Extensions is { } host)
-            await host.StopAsync();
-        await RunAsync($"{item.Name} is uninstalled.", () => Task.Run(() => Ide.Store.Uninstall(item.Id)));
+        await RunAsync($"{item.Name} is uninstalled.", async () =>
+        {
+            // Windows cannot delete files that Deno still uses.
+            if (Ide.Extensions is { } host)
+                await host.StopAsync();
+            await Task.Run(() => Ide.Store.Uninstall(item.Id));
+        });
     }
 
     private async Task RunAsync(string message, Func<Task> action)
     {
-        if (busy)
+        if (busy || closing)
             return;
         busy = true;
+        operations++;
         UpdateButtons();
         try
         {
             await action();
             await Ide.ReloadExtensionsAsync();
             await RefreshAsync();
-            status.Text = message;
+            if (!closing)
+                status.Text = message;
         }
         catch (Exception exception) when (exception is HttpRequestException or IOException or InvalidDataException or InvalidOperationException or UnauthorizedAccessException or TaskCanceledException)
         {
-            status.Text = exception.Message;
+            if (!closing)
+                status.Text = exception.Message;
             Ide.Write("Extensions", exception.Message);
         }
         finally
         {
             busy = false;
-            UpdateButtons();
+            if (!closing)
+                UpdateButtons();
+            EndOperation();
         }
+    }
+
+    private void EndOperation()
+    {
+        operations--;
+        if (closing && operations == 0)
+            http.Dispose();
     }
 
     private void DrawItem(object? sender, DrawItemEventArgs e)
@@ -204,10 +238,12 @@ public sealed class ExtensionsPane : IdePane
     {
         if (disposing)
         {
+            closing = true;
             Ide.ExtensionsChanged -= Reload;
             stop?.Cancel();
             timer.Dispose();
-            http.Dispose();
+            if (operations == 0)
+                http.Dispose();
         }
         base.Dispose(disposing);
     }

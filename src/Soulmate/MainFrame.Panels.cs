@@ -40,6 +40,8 @@ public sealed partial class MainFrame
         {
             if (DockTab.Of(item)?.Control is EditorView { TextDocument: { } document } view && view != ActiveEditor)
                 Select(document);
+            else if (DockTab.Of(item)?.Control is WFCView custom && customDocuments.FirstOrDefault(entry => entry.Value.View == custom).Key is { } selected)
+                Select(selected);
         };
         docks.CloseRequested += items => CloseTabs(items);
         docks.MenuRequested += ShowTabMenu;
@@ -120,7 +122,8 @@ public sealed partial class MainFrame
     /// <summary>While a panel has the focus, it gets commands first, for example Copy.</summary>
     public override bool OnCmdMsg(WFCCommandMessage message) =>
         // Can be called by the constructor of the base class.
-        DockTab.Of(Docks?.FocusedItem)?.Control is WFCDockablePane pane && pane.OnCmdMsg(message) || base.OnCmdMsg(message);
+        DockTab.Of(Docks?.FocusedItem)?.Control is WFCDockablePane pane && pane.OnCmdMsg(message)
+        || base.OnCmdMsg(message);
 
     /// <summary>Brings a panel to the front, and shows its side if it was hidden.</summary>
     public void ShowPanel(WFCDockablePane pane, bool activate = true)
@@ -241,7 +244,7 @@ public sealed partial class MainFrame
     private void ResetLayout()
     {
         DockLayout old = Docks.Layout, layout = new();
-        foreach (DockItem item in old.Items.Where(item => DockTab.Of(item)?.Control is EditorView))
+        foreach (DockItem item in old.Items.Where(item => DockTab.Of(item)?.Control is EditorView || customDocuments.Values.Any(entry => entry.View == DockTab.Of(item)?.Control)))
             layout.Add(item.Name, item.Content!, DockPlace.Main);
         foreach ((WFCDockablePane pane, Func<DockPlace> usual) in panels)
         {

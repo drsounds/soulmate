@@ -17,7 +17,8 @@ public enum IdeCommand
     RunWithoutDebugging = 150, RunTask, RunBuildTask, RunTestTask, TerminateTask, OpenTasks, OpenLaunch, OpenTerminal,
     InstallVsix = 180, RestartExtensions, ShowRecommendations, OpenPlugins, ViewPlugins, CheckForUpdates,
     Documentation = 200, ReportIssue,
-    StatusPosition = 220, StatusIndentation, StatusEncoding, StatusEol, StatusLanguage, StatusProblems
+    StatusPosition = 220, StatusIndentation, StatusEncoding, StatusEol, StatusLanguage, StatusProblems,
+    NewFileDialog = 240, NewProjectDialog, UserSettingsDialog, ProjectSettingsDialog, ManageExtensions, AppearanceDialog
 }
 
 public sealed record CommandInfo(Enum Command, string Id, string Category, string Title, string? Keys = null, string? Icon = null, string? When = null);
@@ -29,6 +30,8 @@ public static class CommandTable
     public static IReadOnlyList<CommandInfo> All { get; } =
     [
         new(WFCCommand.FileNew, "workbench.action.files.newUntitledFile", "File", "New File", "ctrl+n", "new"),
+        new(IdeCommand.NewFileDialog, "soulmate.newFile", "File", "New File...", null, "file"),
+        new(IdeCommand.NewProjectDialog, "soulmate.newProject", "File", "New Project...", null, "folder"),
         new(IdeCommand.NewWindow, "workbench.action.newWindow", "File", "New Window", "ctrl+shift+n"),
         new(IdeCommand.OpenFile, "workbench.action.files.openFile", "File", "Open File...", "ctrl+o", "open"),
         new(IdeCommand.OpenFolder, "workbench.action.files.openFolder", "File", "Open Folder...", "ctrl+k ctrl+o", "folder"),
@@ -50,6 +53,10 @@ public static class CommandTable
         new(IdeCommand.OpenKeybindings, "workbench.action.openGlobalKeybindingsFile", "Preferences", "Open Keyboard Shortcuts", "ctrl+k ctrl+s"),
         new(IdeCommand.OpenSnippets, "workbench.action.openSnippets", "Preferences", "Configure Snippets"),
         new(IdeCommand.SelectColorTheme, "workbench.action.selectTheme", "Preferences", "Color Theme...", "ctrl+k ctrl+t", "theme"),
+        new(IdeCommand.UserSettingsDialog, "soulmate.userSettings", "Preferences", "User Settings..."),
+        new(IdeCommand.ProjectSettingsDialog, "soulmate.projectSettings", "Preferences", "Project Settings..."),
+        new(IdeCommand.AppearanceDialog, "soulmate.appearance", "Preferences", "Appearance...", null, "theme"),
+        new(IdeCommand.ManageExtensions, "soulmate.manageExtensions", "Extensions", "Manage Extensions and Plugins...", null, "extensions"),
 
         // The editor and text boxes handle these keys themselves.
         new(WFCCommand.EditUndo, "undo", "Edit", "Undo", null, "undo"),

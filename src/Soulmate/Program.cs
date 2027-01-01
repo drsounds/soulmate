@@ -1,4 +1,5 @@
 using System.Text;
+using DrSounds.Soulmate.Core.Concept.Project;
 using DrSounds.Soulmate.Internal.Packages.Service.Updates;
 using DrSounds.WFC;
 using Soulmate.Core;
@@ -62,6 +63,7 @@ public sealed class SoulmateApp : WFCApp
     {
         PackageService packages = new(paths);
         Services.Register(packages);
+        Concepts.Register(new ProjectConcept());
         // Before the files of the plugins are in use.
         packages.ApplyPending();
         Plugins.Directories.Add(Path.Combine(AppContext.BaseDirectory, "Plugins"));

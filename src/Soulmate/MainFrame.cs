@@ -185,7 +185,7 @@ public sealed partial class MainFrame : WFCFrame
 
     protected override void OnLoad(EventArgs e)
     {
-        if (App.DocTemplates.Count == 0)
+        if (!App.DocTemplates.Contains(template))
             App.AddDocTemplate(template);
         if (state["maximized"].AsBool() == true)
             WindowState = FormWindowState.Maximized;
@@ -252,11 +252,14 @@ public sealed partial class MainFrame : WFCFrame
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         // The file names are remembered before the documents close.
-        if (ConfirmAll(Ide.Documents, out EditorDocument[] discarded))
+        if (ConfirmAll(Ide.Documents, out EditorDocument[] discarded)
+            && ConfirmCustomDocuments(CustomDocuments, out WFCDocument[] discardedCustom))
         {
             SaveState();
             // The base class would ask again.
             foreach (EditorDocument document in discarded)
+                document.SetModified(false);
+            foreach (WFCDocument document in discardedCustom)
                 document.SetModified(false);
         }
         else
@@ -369,7 +372,18 @@ public sealed partial class MainFrame : WFCFrame
         if (appliedTheme != wanted)
         {
             appliedTheme = wanted;
-            WFCVisualManager.SetDefaultManager((OfficeThemes.FirstOrDefault(theme => theme.Name.Equals(wanted, StringComparison.OrdinalIgnoreCase)).Create ?? OfficeThemes[0].Create)());
+            WFCVisualManager? manager;
+            try
+            {
+                manager = AppearanceVisualStyles.Create(wanted)
+                    ?? (OfficeThemes.FirstOrDefault(theme => theme.Name.Equals(wanted, StringComparison.OrdinalIgnoreCase)).Create ?? OfficeThemes[0].Create)();
+            }
+            catch (Exception exception)
+            {
+                Ide.Write("Plugins", $"Visual style {wanted} could not be created: {exception}");
+                manager = OfficeThemes[0].Create();
+            }
+            WFCVisualManager.SetDefaultManager(manager);
         }
         UseThemedFrame = Ide.Settings.GetBool("soulmate.themedFrame");
         bool tint = Ide.HasColorTheme && Ide.Settings.GetBool("soulmate.tintToolbars");
