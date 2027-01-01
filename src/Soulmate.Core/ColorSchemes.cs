@@ -41,8 +41,14 @@ public static class ColorSchemes
         if (slug.Length == 0)
             throw new ArgumentException("The name must contain a letter or a digit.");
         string directory = Path.Combine(extensionsDirectory, $"{Publisher}.{slug}-1.0.0");
-        if (ExtensionInfo.TryLoad(directory) is { } existing && existing.DisplayName != name)
-            throw new ArgumentException($"The name is too similar to that of \"{existing.DisplayName}\".");
+        if (Directory.Exists(directory))
+        {
+            ExtensionInfo? existing = ExtensionInfo.TryLoad(directory);
+            if (existing is null || !IsUserScheme(existing))
+                throw new IOException($"The folder {directory} already exists and is not a user color scheme.");
+            if (existing.DisplayName != name)
+                throw new ArgumentException($"The name is too similar to that of \"{existing.DisplayName}\".");
+        }
 
         JsonObject colors = new();
         foreach ((string key, string value) in scheme.Colors)

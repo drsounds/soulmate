@@ -28,6 +28,10 @@ public sealed class ProjectTests : IDisposable
         Assert.Throws<ArgumentException>(() => ProjectFolder.Create(root, "..", new Dictionary<string, string>()));
         Assert.Throws<ArgumentException>(() => ProjectFolder.Create(root, "a/b", new Dictionary<string, string>()));
         Assert.Throws<ArgumentException>(() => ProjectFolder.Create(root, "App", Files("../outside.txt")));
+        if (!OperatingSystem.IsWindows())
+            Assert.Throws<ArgumentException>(() => ProjectFolder.Create(root, "App", Files("../app/outside.txt")));
+        Assert.Throws<ArgumentException>(() => ProjectFolder.Create(root, "CON.txt", new Dictionary<string, string>()));
+        Assert.Throws<ArgumentException>(() => ProjectFolder.Create(root, "App", Files(".")));
         Assert.False(Directory.Exists(Path.Combine(root, "App")));
         ProjectFolder.Create(root, "App", new Dictionary<string, string>());
         Assert.Throws<IOException>(() => ProjectFolder.Create(root, "App", new Dictionary<string, string>()));
@@ -59,6 +63,9 @@ public sealed class ProjectTests : IDisposable
         string path = Path.Combine(root, "settings.json");
         File.WriteAllText(path, "{ not json");
         Assert.ThrowsAny<JsonException>(() => new JsonSettingsFile(path));
+        File.WriteAllText(path, "null");
+        Assert.ThrowsAny<JsonException>(() => new JsonSettingsFile(path));
+        Assert.Equal("null", File.ReadAllText(path));
     }
 
     [Fact]
@@ -96,5 +103,14 @@ public sealed class ProjectTests : IDisposable
 
         Assert.Equal("night", scheme.Name);
         Assert.True(scheme.IsDark);
+    }
+
+    [Fact]
+    public void DoesNotOverwriteAnUnrelatedExtensionDirectory()
+    {
+        string directory = Directory.CreateDirectory(Path.Combine(root, "soulmate-user.custom-1.0.0")).FullName;
+        File.WriteAllText(Path.Combine(directory, "package.json"), "not a package");
+        Assert.Throws<IOException>(() => ColorSchemes.Save(root, new ColorScheme { Name = "Custom" }));
+        Assert.Equal("not a package", File.ReadAllText(Path.Combine(directory, "package.json")));
     }
 }

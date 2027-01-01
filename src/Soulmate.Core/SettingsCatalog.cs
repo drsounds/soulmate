@@ -74,7 +74,8 @@ public sealed class JsonSettingsFile
         Path = path;
         string text = File.Exists(path) ? File.ReadAllText(path) : "";
         JsonNode? root = Jsonc.Parse(text);
-        values = root is null ? new JsonObject() : root as JsonObject ?? throw new JsonException($"{path} does not contain a JSON object.");
+        values = string.IsNullOrWhiteSpace(text.TrimStart('\uFEFF')) ? new JsonObject()
+            : root as JsonObject ?? throw new JsonException($"{path} does not contain a JSON object.");
     }
 
     public string Path { get; }
